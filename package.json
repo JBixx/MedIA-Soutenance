@@ -1,0 +1,16 @@
+{
+  "name": "media-care",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MedIA Care - Plateforme de téléconsultation médicale assistée par IA",
+  "scripts": {
+    "install:all": "cd apps/doctor-web && npm install && cd ../emergency-web && npm install && cd ../patient-mobile && npm install",
+    "dev:doctor": "cd apps/doctor-web && npm run dev",
+    "dev:emergency": "cd apps/emergency-web && npm run dev",
+    "dev:patient": "cd apps/patient-mobile && npx expo start",
+    "build:doctor": "cd apps/doctor-web && npm run build",
+    "build:emergency": "cd apps/emergency-web && npm run build",
+    "lint:doctor": "cd apps/doctor-web && npm run lint",
+    "lint:emergency": "cd apps/emergency-web && npm run lint"
+  }
+}

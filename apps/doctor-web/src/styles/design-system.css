@@ -1,0 +1,64 @@
+:root {
+  --primary: #2b8c7e;
+  --primary-dark: #1e6b5f;
+  --primary-light: #e8f5f3;
+  --accent-pink: #ff6b8a;
+  --accent-yellow: #f9c846;
+  --accent-green: #4caf82;
+  --bg-main: #f4f6f9;
+  --bg-sidebar: #ffffff;
+  --bg-card: #ffffff;
+  --text-primary: #1a2332;
+  --text-secondary: #8a94a6;
+  --text-muted: #b0bac9;
+  --border: #eef0f4;
+  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.06);
+  --shadow-hover: 0 6px 24px rgba(43, 140, 126, 0.15);
+  --radius-card: 14px;
+  --radius-btn: 8px;
+}
+
+.preclinic-shell {
+  min-height: 100vh;
+  background: var(--bg-main);
+  color: var(--text-primary);
+}
+
+.preclinic-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.preclinic-card-hover {
+  transition: all 0.2s ease;
+}
+
+.preclinic-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-hover);
+}
+
+.preclinic-group-label {
+  margin: 24px 0 10px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.badge-notification {
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.2);
+  }
+}

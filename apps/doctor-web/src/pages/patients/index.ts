@@ -1,0 +1,9 @@
+export { PatientsListPage } from './PatientsListPage';
+export { PatientDetailPage } from './PatientDetailPage';
+export { PatientCard } from './components/PatientCard';
+export { PatientTable } from './components/PatientTable';
+export { AISummaryCard } from './components/AISummaryCard';
+export { HealthTimeline } from './components/HealthTimeline';
+export { MedicalRecordTab } from './components/MedicalRecordTab';
+export { HistoryTab } from './components/HistoryTab';
+export { DocumentsTab } from './components/DocumentsTab';

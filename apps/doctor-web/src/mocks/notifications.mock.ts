@@ -1,0 +1,68 @@
+import { Notification } from '@/types';
+
+export const mockNotifications: Notification[] = [
+  {
+    id: 'notif-1',
+    type: 'emergency',
+    title: 'Urgence critique - Marie Dupont',
+    message: 'Patient en détresse - douleur thoracique intense. Intervention immédiate requise.',
+    isRead: false,
+    createdAt: '2025-02-13T08:15:00',
+  },
+  {
+    id: 'notif-2',
+    type: 'consultation',
+    title: 'Consultation confirmée - Camille Fournier',
+    message: 'Votre consultation de demain à 08:30 a été confirmée par le patient.',
+    isRead: false,
+    createdAt: '2025-02-13T07:45:00',
+  },
+  {
+    id: 'notif-3',
+    type: 'patient',
+    title: 'Nouveau message - Jean Bernard',
+    message: 'Le patient a envoyé un message concernant ses palpitations récentes. Réponse attendue.',
+    isRead: false,
+    createdAt: '2025-02-13T09:20:00',
+  },
+  {
+    id: 'notif-4',
+    type: 'system',
+    title: 'Mise à jour du système',
+    message: 'Une nouvelle version de MediaCare est disponible. Les améliorations incluent une meilleure qualité vidéo pour les téléconsultations.',
+    isRead: true,
+    createdAt: '2025-02-12T18:00:00',
+  },
+  {
+    id: 'notif-5',
+    type: 'consultation',
+    title: 'Consultation annulée - Pierre Chevalier',
+    message: 'Le patient a annulé sa consultation du 15 janvier. Un créneau de remplacement est disponible.',
+    isRead: true,
+    createdAt: '2025-01-14T16:30:00',
+  },
+  {
+    id: 'notif-6',
+    type: 'emergency',
+    title: 'Urgence assignée - Sophie Martin',
+    message: 'Une urgence asthmatique vous a été assignée. Patient en attente de consultation vidéo.',
+    isRead: true,
+    createdAt: '2025-02-13T10:44:00',
+  },
+  {
+    id: 'notif-7',
+    type: 'patient',
+    title: 'Résultats d\'analyses - André Girard',
+    message: 'Les résultats du bilan rénal sont disponibles. Créatinine à 145 µmol/L. À consulter dans le dossier patient.',
+    isRead: true,
+    createdAt: '2025-02-10T14:15:00',
+  },
+  {
+    id: 'notif-8',
+    type: 'consultation',
+    title: 'Rappel - Laurence Mercier',
+    message: 'Consultation de suivi migraines prévue aujourd\'hui à 10:00. Le patient est en salle d\'attente virtuelle.',
+    isRead: true,
+    createdAt: '2025-02-13T09:50:00',
+  },
+];

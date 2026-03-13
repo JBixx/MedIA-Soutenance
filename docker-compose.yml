@@ -1,0 +1,66 @@
+version: "3.8"
+
+services:
+  # ── Base de données PostgreSQL ──
+  db:
+    image: postgres:16-alpine
+    container_name: media-care-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-media_care}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Backend FastAPI ──
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: media-care-backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://postgres:orcl@db:5432/media_care
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-key}
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+
+  # ── Frontend Doctor Web ──
+  doctor-web:
+    build:
+      context: ./apps/doctor-web
+      dockerfile: Dockerfile
+    container_name: media-care-doctor-web
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+  # ── Frontend Emergency Web ──
+  emergency-web:
+    build:
+      context: ./apps/emergency-web
+      dockerfile: Dockerfile
+    container_name: media-care-emergency-web
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

@@ -1,0 +1,1 @@
+"""Teleconsultation module."""

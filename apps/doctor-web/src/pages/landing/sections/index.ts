@@ -1,0 +1,9 @@
+export { HeroSection } from './HeroSection';
+export { FeaturesSection } from './FeaturesSection';
+export { ServicesSection } from './ServicesSection';
+export { DoctorsSection } from './DoctorsSection';
+export { TestimonialsSection } from './TestimonialsSection';
+export { StatsSection } from './StatsSection';
+export { HowItWorksSection } from './HowItWorksSection';
+export { CTASection } from './CTASection';
+export { PricingSection } from './PricingSection';
