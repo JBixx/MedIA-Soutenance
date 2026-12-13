@@ -56,7 +56,7 @@ if [[ -n "${SMOKE_EMAIL:-}" && -n "${SMOKE_PASSWORD:-}" ]]; then
   if [[ -n "$token" ]]; then
     pass "connexion du compte de test"
     prediction=$(curl -s -m 90 -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
-      -d '{"symptoms":"Fièvre 39,5°, frissons, sueurs, céphalées depuis 3 jours","age":30,"gender":"M","exams":"TDR paludisme positif"}' \
+      -d '{"symptoms":"Fi\u00e8vre 39,5\u00b0, frissons, sueurs, c\u00e9phal\u00e9es depuis 3 jours","age":30,"gender":"M","exams":"TDR paludisme positif"}' \
       "$BACKEND/api/v1/ai/predict")
     echo "$prediction" | grep -q '"simulated":false' && echo "$prediction" | grep -q 'Paludisme' \
       && pass "pré-analyse par le modèle IA réel (Paludisme en tête)" || fail "pré-analyse IA : ${prediction:0:300}"

@@ -131,11 +131,15 @@ Par défaut, la pré-analyse (triage, hypothèses, examens suggérés) est **sim
 
 ## Déploiement (production)
 
+- Application : https://media-care-nu.vercel.app (espace établissement : `/etablissement`)
+- API : https://media-care-backend.onrender.com (documentation : `/docs`)
+- Modèle IA : https://media-care-api.onrender.com
+
 | Élément | Hébergeur | Configuration |
 |---|---|---|
 | API FastAPI | Render (`render.yaml`, dossier `backend/`) | `DATABASE_URL`, `CORS_ORIGINS`, `FRONTEND_URL`, `SECRET_KEY` |
-| Base PostgreSQL | Supabase | chaîne du **pooler** (Supavisor, IPv4) avec `sslmode=require` |
-| Frontend | Vercel (`apps/doctor-web/vercel.json`) | `VITE_API_BASE_URL=https://<backend>.onrender.com/api/v1` |
+| Base PostgreSQL | Supabase (projet `media-care`, eu-central-1) | rôle dédié `media_care_app` via le **pooler** Supavisor (IPv4), `sslmode=require` ; RLS activé, API publique Supabase fermée |
+| Frontend | Vercel (`apps/doctor-web/vercel.json`) | `VITE_API_BASE_URL=https://media-care-backend.onrender.com/api/v1` |
 | Modèle IA | Render (`https://media-care-api.onrender.com`) | `AI_PROVIDER=medai`, `AI_PREDICTION_URL` |
 
 Le schéma de la base est créé au démarrage de l'API (SQLAlchemy `create_all` + `ensure_v2_schema`).
@@ -151,8 +155,7 @@ appliquées (âge, sexe, zone…) sont affichées au médecin. Si le modèle ne 
 ### CI/CD (GitHub Actions)
 
 - `ci.yml` : tests backend + démarrage réel sur PostgreSQL, contrat de l'API IA, lint + build frontend.
-- `deploy.yml` (push sur `master`) : CI, puis déploiement Render (deploy hook) et Vercel (CLI),
-  puis `scripts/smoke-test.sh` contre la production.
+- `deploy.yml` (push sur `master`) : CI, puis déploiement Render (deploy hook), attente du
+  déploiement Vercel du commit (intégration Git), puis `scripts/smoke-test.sh` contre la production.
 
-Secrets : `RENDER_DEPLOY_HOOK_URL`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`
-(facultatifs : `SMOKE_EMAIL`, `SMOKE_PASSWORD`). Variables : `BACKEND_URL`, `FRONTEND_URL`.
+Secrets : `RENDER_DEPLOY_HOOK_URL`, `SMOKE_EMAIL`, `SMOKE_PASSWORD`. Variables : `BACKEND_URL`, `FRONTEND_URL`.

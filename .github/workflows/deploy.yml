@@ -1,17 +1,15 @@
 name: CD
 
-# Déploiement continu : à chaque push sur master, la CI complète doit réussir,
-# puis le backend est redéployé sur Render et le frontend sur Vercel, et la production est contrôlée.
+# Déploiement continu : à chaque push sur master, la CI complète doit réussir, puis le backend
+# est redéployé sur Render (deploy hook, auto-déploiement Render désactivé), le déploiement
+# Vercel du commit (intégration Git) est attendu, et la production est contrôlée.
 #
-# Secrets requis (Settings → Secrets and variables → Actions) :
-#   RENDER_DEPLOY_HOOK_URL  URL du « Deploy Hook » du service Render
-#   VERCEL_TOKEN            jeton Vercel (Account Settings → Tokens)
-#   VERCEL_ORG_ID           identifiant de l'équipe / du compte Vercel
-#   VERCEL_PROJECT_ID       identifiant du projet Vercel
+# Secrets (Settings → Secrets and variables → Actions) :
+#   RENDER_DEPLOY_HOOK_URL        Render → service media-care-backend → Settings → Deploy Hook
 #   SMOKE_EMAIL / SMOKE_PASSWORD  (facultatif) compte établissement pour tester la pré-analyse IA
-# Variables (onglet Variables) :
-#   BACKEND_URL             ex. https://media-care-backend.onrender.com
-#   FRONTEND_URL            ex. https://media-care.vercel.app
+# Variables :
+#   BACKEND_URL   https://media-care-backend.onrender.com
+#   FRONTEND_URL  https://media-care-nu.vercel.app
 
 on:
   push:
@@ -33,7 +31,6 @@ jobs:
     name: Déploiement backend (Render)
     needs: ci
     runs-on: ubuntu-latest
-    environment: production
     steps:
       - name: Déclenchement du déploiement Render
         env:
@@ -56,26 +53,27 @@ jobs:
     name: Déploiement frontend (Vercel)
     needs: ci
     runs-on: ubuntu-latest
-    environment: production
-    defaults:
-      run:
-        working-directory: apps/doctor-web
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    permissions:
+      statuses: read
+      deployments: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-      - name: Déploiement Vercel (production)
+      # Le projet Vercel est relié au dépôt : chaque push sur master est déployé par Vercel.
+      # On attend ici que le déploiement de CE commit soit prêt avant les tests de fumée.
+      - name: Attente du déploiement Vercel du commit
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -z "$VERCEL_TOKEN" ]; then echo "::warning::VERCEL_TOKEN absent : déploiement frontend ignoré"; exit 0; fi
-          npm i -g vercel@latest
-          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-          vercel build --prod --token="$VERCEL_TOKEN"
-          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+          for i in $(seq 1 60); do
+            state=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/status" \
+              --jq '[.statuses[] | select(.context | test("^Vercel"))][0].state // "absent"')
+            echo "Vercel : $state"
+            case "$state" in
+              success) exit 0 ;;
+              failure|error) echo "::error::le déploiement Vercel a échoué"; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "::warning::statut Vercel non reçu : vérification laissée aux tests de fumée"
 
   smoke:
     name: Tests de fumée en production
