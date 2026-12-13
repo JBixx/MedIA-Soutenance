@@ -38,7 +38,7 @@ export function DataTable({ title, rows }: DataTableProps) {
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.id} className="border-t border-[var(--border)] text-sm hover:bg-[#FAFBFC]">
+              <tr key={row.id} className="preclinic-row-hover border-t border-[var(--border)] text-sm">
                 <td className="px-5 py-4">
                   <p className="font-semibold text-[var(--text-primary)]">{row.name}</p>
                   <p className="text-xs text-[var(--text-secondary)]">{row.subtitle}</p>
@@ -47,7 +47,7 @@ export function DataTable({ title, rows }: DataTableProps) {
                 <td className="px-5 py-4 text-[var(--text-secondary)]">{row.date}</td>
                 <td className="px-5 py-4">
                   <span
-                    className={`rounded-full px-2 py-1 text-xs font-semibold ${row.statusTone === 'success' ? 'bg-[#E8F5F3] text-[#2B8C7E]' : 'bg-[#FFEAF0] text-[#E05573]'}`}
+                    className={`rounded-full px-2 py-1 text-xs font-semibold ${row.statusTone === 'success' ? 'bg-[var(--primary-light)] text-[var(--primary)]' : 'bg-[#FFEAF0] text-[#E05573]'}`}
                   >
                     {row.status}
                   </span>

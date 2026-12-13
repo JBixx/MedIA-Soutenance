@@ -2,6 +2,8 @@ import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Send, BrainCircuit } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
+import { askAssistant } from '@/services/api/ai';
+import { getApiErrorMessage } from '@/services/api/auth';
 
 interface Message {
   id: string;
@@ -10,30 +12,12 @@ interface Message {
   timestamp: Date;
 }
 
-const quickSuggestions = [
-  'Résumer la consultation',
-  'Suggestions diagnostic',
-  'Vérifier interactions',
-  'Générer ordonnance',
+const DEFAULT_SUGGESTIONS = [
+  'Résumé de ma journée',
+  'Demandes urgentes',
+  'Paiements en attente',
+  'Analyse : fièvre 39°, toux, SpO2 92',
 ];
-
-const botResponses: Record<string, string> = {
-  'Résumer la consultation':
-    'Voici le résumé : Le patient présente des symptômes stables. Les constantes vitales sont dans les normes. Le traitement actuel est bien toléré. Aucune modification thérapeutique n\'est nécessaire à ce stade.',
-  'Suggestions diagnostic':
-    'Sur la base des symptômes décrits, voici les pistes diagnostiques les plus probables :\n1. Rhinopharyngite virale\n2. Allergie saisonnière\n3. Sinusite chronique\n\nJe recommande un examen ORL complémentaire pour affiner le diagnostic.',
-  'Vérifier interactions':
-    'Aucune interaction médicamenteuse majeure détectée entre les traitements en cours. Cependant, surveillez l\'association Metformine + Ramipril qui peut potentialiser le risque d\'hypoglycémie chez les patients âgés.',
-  'Générer ordonnance':
-    'Ordonnance générée avec succès. Vous pouvez la consulter et la modifier dans l\'onglet "Documents" du dossier patient avant impression.',
-};
-
-function getAutoReply(userMsg: string): string {
-  for (const [key, val] of Object.entries(botResponses)) {
-    if (userMsg.toLowerCase().includes(key.toLowerCase())) return val;
-  }
-  return 'Merci pour votre question. Je suis en train d\'analyser les données disponibles. En tant qu\'assistant IA, je peux vous aider avec les résumés de consultation, les suggestions de diagnostic, la vérification des interactions médicamenteuses et la génération d\'ordonnances.';
-}
 
 export function AIAssistantChat() {
   const { user } = useAuthStore();
@@ -41,13 +25,14 @@ export function AIAssistantChat() {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '0',
-      text: `Bonjour Dr. ${user?.lastName ?? 'Docteur'} ! Je suis votre assistant IA MedIA Care. Comment puis-je vous aider aujourd'hui ?`,
+      text: `Bonjour ${user?.role === 'hospital' ? '' : 'Dr. '}${user?.lastName ?? ''} ! Je suis l’assistant MedIA Care (IA en mode simulation). Je m’appuie sur vos demandes, votre planning et vos paiements.`,
       sender: 'bot',
       timestamp: new Date(),
     },
   ]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [suggestions, setSuggestions] = useState<string[]>(DEFAULT_SUGGESTIONS);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -77,17 +62,19 @@ export function AIAssistantChat() {
     setInput('');
     setIsTyping(true);
 
-    setTimeout(() => {
-      const reply = getAutoReply(text);
-      const botMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        text: reply,
-        sender: 'bot',
-        timestamp: new Date(),
-      };
-      setMessages((prev) => [...prev, botMessage]);
-      setIsTyping(false);
-    }, 1200 + Math.random() * 800);
+    void askAssistant(text.trim())
+      .then((answer) => {
+        setSuggestions(answer.suggestions.length ? answer.suggestions : DEFAULT_SUGGESTIONS);
+        return answer.reply;
+      })
+      .catch((err) => getApiErrorMessage(err, 'Assistant momentanément indisponible.'))
+      .then((reply) => {
+        setMessages((prev) => [
+          ...prev,
+          { id: `${Date.now()}-bot`, text: reply, sender: 'bot', timestamp: new Date() },
+        ]);
+        setIsTyping(false);
+      });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -131,7 +118,7 @@ export function AIAssistantChat() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-            className="fixed bottom-6 right-6 z-50 flex h-[520px] w-[380px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl shadow-black/15 ring-1 ring-black/5"
+            className="fixed bottom-6 right-6 z-50 flex h-[min(560px,calc(100dvh-48px))] w-[min(380px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl shadow-black/15 ring-1 ring-black/5"
           >
             {/* ── Header ── */}
             <div className="flex items-center gap-3 bg-[#0c3c7c] px-5 py-4">
@@ -209,7 +196,7 @@ export function AIAssistantChat() {
             {/* ── Quick suggestions ── */}
             {messages.length <= 1 && (
               <div className="flex flex-wrap gap-1.5 border-t border-gray-100 px-4 py-2.5">
-                {quickSuggestions.map((s) => (
+                {suggestions.map((s) => (
                   <button
                     key={s}
                     onClick={() => sendMessage(s)}

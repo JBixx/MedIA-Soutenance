@@ -9,6 +9,8 @@ import { APP_CONFIG } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
 import { deleteDoctorAccount, fetchDoctorById, updateDoctorAccount, type AdminDoctorCandidate } from '@/services/api/admin';
 import { isAxiosError } from 'axios';
+import { HeroBanner } from '@/components/ui/HeroBanner';
+import { AdminContractPanel, CredentialsNotice } from './AdminContractPanel';
 
 export function AdminDoctorAccountDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -104,17 +106,10 @@ export function AdminDoctorAccountDetailPage() {
         Retour aux comptes médecins
       </Button>
 
-      <section className="preclinic-card relative overflow-hidden border-0 px-6 py-7 md:px-8">
-        <div className="absolute inset-0 bg-[linear-gradient(135deg,#2B8C7E_0%,#1E9E8E_100%)]" />
-        <div className="absolute inset-0 opacity-10 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:16px_16px]" />
-        <div className="relative z-10 max-w-[66%] text-white">
-          <h2 className="text-2xl font-semibold tracking-tight md:text-[30px]">Détail du compte médecin</h2>
-          <p className="mt-2 max-w-[620px] text-sm leading-6 text-white/85">
-            Gérez les informations complètes, l'accès et les documents du médecin.
-          </p>
-        </div>
-        <img src="/images/medecin14.png" alt="Compte médecin" className="absolute bottom-0 right-4 hidden h-[150px] w-[150px] object-contain md:block" />
-      </section>
+      <HeroBanner
+        title="Détail du compte médecin"
+        subtitle="Gérez les informations complètes, l'accès et les documents du médecin."
+      />
 
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
         <section className="preclinic-card rounded-[16px] p-5">
@@ -128,7 +123,7 @@ export function AdminDoctorAccountDetailPage() {
             <InputField label="Hôpital" value={form.hospital} onChange={(v) => setForm((p) => ({ ...p, hospital: v }))} />
           </div>
           <div className="mt-4">
-            <Button className="rounded-full bg-[var(--primary)] px-6 shadow-[0_10px_20px_rgba(43,140,126,0.25)] hover:bg-[var(--primary-dark)]" onClick={() => void save()} disabled={saving}>
+            <Button className="rounded-full bg-[var(--primary)] px-6 shadow-[0_10px_20px_rgb(var(--primary-rgb)/0.25)] hover:bg-[var(--primary-dark)]" onClick={() => void save()} disabled={saving}>
               Enregistrer les modifications
             </Button>
           </div>
@@ -152,14 +147,15 @@ export function AdminDoctorAccountDetailPage() {
           <div className="mt-4 flex flex-wrap gap-2">
             <Button
               variant="outline"
-              className="rounded-full border-[#d9eee9] px-4 text-[var(--primary)]"
+              className="rounded-full border-[var(--primary-border)] px-4 text-[var(--primary)]"
               onClick={async () => {
                 if (!doctor) return;
                 setSaving(true);
                 try {
                   const updated = await updateDoctorAccount(doctor.id, { status: 'validated' });
                   setDoctor(updated);
-                  success('Candidature marquée validée');
+                  if (updated.approval_email_sent === false) error('Validée, mais l’e-mail n’a pas pu partir : transmettez les identifiants affichés.');
+                  else success('Candidature validée — identifiants envoyés par e-mail.');
                 } catch (err) {
                   const message = isAxiosError(err) ? err.response?.data?.detail ?? 'Action impossible' : 'Action impossible';
                   error(message);
@@ -203,6 +199,9 @@ export function AdminDoctorAccountDetailPage() {
           </div>
         </section>
       </div>
+
+      <CredentialsNotice doctor={doctor} />
+      <AdminContractPanel doctor={doctor} onChange={(patch) => setDoctor((d) => (d ? { ...d, ...patch } : d))} />
     </div>
   );
 }
@@ -219,19 +218,19 @@ function InputField({
   return (
     <div>
       <p className="mb-1 text-xs text-[var(--text-secondary)]">{label}</p>
-      <Input value={value} onChange={(e) => onChange(e.target.value)} className="h-11 rounded-xl border-[var(--border)] bg-[#FBFCFD] px-3.5" />
+      <Input value={value} onChange={(e) => onChange(e.target.value)} className="h-11 rounded-xl border-[var(--border)] bg-[var(--surface-muted)] px-3.5" />
     </div>
   );
 }
 
 function DocLink({ label, href, backendOrigin }: { label: string; href?: string; backendOrigin: string }) {
-  if (!href) return <div className="rounded-xl border border-[var(--border)] bg-[#FBFCFD] px-3 py-2 text-sm text-[var(--text-secondary)]">{label}: non fourni</div>;
+  if (!href) return <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text-secondary)]">{label}: non fourni</div>;
   return (
     <a
       href={`${backendOrigin}${href}`}
       target="_blank"
       rel="noreferrer"
-      className="flex items-center justify-between rounded-xl border border-[#d9eee9] bg-[#f6fcfa] px-3 py-2 transition hover:bg-[#effaf6]"
+      className="flex items-center justify-between rounded-xl border border-[var(--primary-border)] bg-[#f6fcfa] px-3 py-2 transition hover:bg-[#effaf6]"
     >
       <span className="text-sm font-medium text-[var(--text-primary)]">{label}</span>
       <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]">

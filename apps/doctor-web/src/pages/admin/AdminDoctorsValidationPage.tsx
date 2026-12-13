@@ -55,11 +55,9 @@ export function AdminDoctorsValidationPage() {
         subtitle="Analysez chaque candidature en détail avant de valider ou rejeter."
         actionLabel="Rafraîchir"
         onAction={() => void loadDoctors()}
-        imageSrc="/images/medecin13.webp"
-        imageAlt="Illustration validation"
       />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="dashboard-kpi-grid md:!grid-cols-3">
         <KPICard title="En attente" value={pendingCount} icon={ShieldCheck} trendLabel={`${pendingCount} dossiers`} tone="teal" />
         <KPICard
           title="Validés"
@@ -80,7 +78,7 @@ export function AdminDoctorsValidationPage() {
       </div>
 
       <section className="preclinic-card overflow-hidden rounded-[16px]">
-        <header className="flex flex-row items-center justify-between border-b border-[var(--border)] bg-[#FCFDFE] px-5 py-4">
+        <header className="flex flex-row items-center justify-between border-b border-[var(--border)] bg-[var(--surface-muted)] px-5 py-4">
           <h3 className="text-lg font-semibold text-[var(--text-primary)]">Liste des candidatures</h3>
           <Badge className="rounded-full bg-[#FFF6DC] px-3 py-1 text-[#D5A620] hover:bg-[#FFF6DC]">{pendingCount} en attente</Badge>
         </header>
@@ -108,7 +106,7 @@ export function AdminDoctorsValidationPage() {
             <div className="overflow-x-auto rounded-[14px] border border-[var(--border)]">
               <table className="w-full">
                 <thead>
-                  <tr className="border-b border-[var(--border)] bg-[#fbfcfd]">
+                  <tr className="border-b border-[var(--border)] bg-[var(--surface-muted)]">
                     <th className="py-3 pl-4 text-left text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">Médecin</th>
                     <th className="py-3 text-left text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">Spécialité</th>
                     <th className="py-3 text-left text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">Ville</th>
@@ -120,7 +118,7 @@ export function AdminDoctorsValidationPage() {
                   {doctors.map((doctor) => (
                     <tr
                       key={doctor.id}
-                      className="cursor-pointer border-b border-[var(--border)] last:border-0 hover:bg-[#F8FBFB]"
+                      className="preclinic-row-hover cursor-pointer border-b border-[var(--border)] last:border-0"
                       onClick={() => goToReview(doctor.id)}
                     >
                       <td className="py-3 pl-4">

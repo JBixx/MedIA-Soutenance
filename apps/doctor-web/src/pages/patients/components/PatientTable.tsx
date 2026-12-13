@@ -37,7 +37,7 @@ const statusConfig = {
 
 function PatientTableComponent({ patients, onViewDetail, onConsult }: PatientTableProps) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-white">
+    <div className="preclinic-card overflow-hidden">
       <Table>
         <TableHeader>
           <TableRow className="hover:bg-transparent">

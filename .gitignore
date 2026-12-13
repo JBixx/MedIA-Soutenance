@@ -21,3 +21,17 @@ Thumbs.db
 
 .idea/
 .vscode/
+backend/.public_url
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Fichiers déposés par les utilisateurs (données personnelles) : jamais dans le dépôt
+backend/uploads/
+backend/private_uploads/
+
+# Build / outils
+*.tsbuildinfo
+.vercel/

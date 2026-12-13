@@ -52,6 +52,13 @@ export interface AdminDoctorCandidate {
   license_doc_url?: string;
   is_active: boolean;
   created_at: string;
+  contract_status?: 'none' | 'submitted' | 'approved' | 'rejected';
+  contract_submitted_at?: string | null;
+  contract_reviewed_at?: string | null;
+  contract_note?: string | null;
+  /** Renseignés juste après une validation : résultat de l'e-mail d'identifiants. */
+  approval_email_sent?: boolean | null;
+  temporary_password?: string | null;
 }
 
 export interface AdminProfile {

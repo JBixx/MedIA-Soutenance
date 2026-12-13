@@ -3,11 +3,14 @@ export interface User {
   email: string;
   firstName: string;
   lastName: string;
-  role: 'doctor' | 'admin';
+  role: 'doctor' | 'admin' | 'hospital';
   specialty?: string;
   avatar?: string;
   phone?: string;
+  hospital?: string;
   mustChangePassword?: boolean;
+  /** Contrat de collaboration : none (à fournir) | submitted | approved | rejected (à renvoyer). */
+  contractStatus?: 'none' | 'submitted' | 'approved' | 'rejected';
 }
 
 export interface Patient {

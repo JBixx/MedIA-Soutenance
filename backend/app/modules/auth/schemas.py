@@ -65,6 +65,12 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
 
 
+class SessionLoginResponse(TokenResponse):
+    """Unified login: role is read from DB (no client-side role tabs)."""
+    surface: str  # doctor | hospital | admin
+    account_role: str
+
+
 class RefreshTokenRequest(BaseModel):
     refresh_token: str
 
@@ -72,6 +78,16 @@ class RefreshTokenRequest(BaseModel):
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(min_length=6)
     new_password: str = Field(min_length=8)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=10)
+    new_password: str = Field(min_length=8)
+    confirm_password: str = Field(min_length=8)
 
 
 class DoctorPublicProfile(BaseModel):
@@ -89,6 +105,8 @@ class DoctorPublicProfile(BaseModel):
     status: str
     is_active: bool
     must_change_password: bool = False
+    account_role: str = "specialist"
+    contract_status: str = "approved"
 
     class Config:
         from_attributes = True

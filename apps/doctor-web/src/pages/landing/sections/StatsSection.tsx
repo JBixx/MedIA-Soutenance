@@ -3,10 +3,10 @@ import { motion, useScroll, useTransform, useInView } from 'framer-motion';
 import { Users, Award, Clock, HeartHandshake } from 'lucide-react';
 
 const stats = [
-  { value: 5000, suffix: '+', label: 'Patients au Congo', icon: Users },
-  { value: 120, suffix: '+', label: 'Médecins congolais', icon: Award },
-  { value: 97, suffix: '%', label: 'Satisfaction', icon: HeartHandshake },
-  { value: 24, suffix: '/7', label: 'Disponibilité', icon: Clock },
+  { value: 80, suffix: '+', label: 'Établissements partenaires', icon: Users },
+  { value: 120, suffix: '+', label: 'Médecins spécialistes', icon: Award },
+  { value: 97, suffix: '%', label: 'Satisfaction établissements', icon: HeartHandshake },
+  { value: 24, suffix: '/7', label: 'Accès plateforme', icon: Clock },
 ];
 
 function AnimatedCounter({ value, suffix }: { value: number; suffix: string }) {
@@ -85,7 +85,7 @@ export function StatsSection() {
             Des chiffres qui parlent
           </h2>
           <p className="mx-auto mt-2 max-w-sm text-sm text-white/50">
-            La confiance des patients congolais au quotidien
+            La confiance des établissements et spécialistes au quotidien
           </p>
         </motion.div>
 

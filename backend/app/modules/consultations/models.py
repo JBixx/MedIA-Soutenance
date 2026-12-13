@@ -59,6 +59,15 @@ class Appointment(Base):
     location = Column(String(200), nullable=True)
     notes = Column(Text, nullable=True)
     status = Column(String(20), nullable=False, default="scheduled")
+    # v2 hospital booking: low | medium | high | critical
+    priority = Column(String(20), nullable=False, default="medium")
+    requesting_facility = Column(String(200), nullable=True)
+    requesting_doctor_id = Column(UUID(as_uuid=True), ForeignKey("doctors.id"), nullable=True, index=True)
+    ai_summary = Column(Text, nullable=True)
+    ai_prediagnosis = Column(Text, nullable=True)
+    exams_notes = Column(Text, nullable=True)
+    # Pré-analyse IA structurée (triage, hypothèses, examens…) — voir app/modules/ai.
+    ai_prediction = Column(JSONB, nullable=True)
 
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),

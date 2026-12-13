@@ -26,11 +26,11 @@ export function EmptyState({
         className
       )}
     >
-      <div className="rounded-full bg-gray-100 p-4">
-        <Icon className="h-12 w-12 text-gray-400" />
+      <div className="rounded-full bg-[var(--surface-muted)] p-4">
+        <Icon className="h-10 w-10 text-[var(--text-muted)]" />
       </div>
-      <h3 className="mt-4 text-lg font-semibold text-gray-900">{title}</h3>
-      <p className="mt-2 max-w-sm text-sm text-gray-500">{description}</p>
+      <h3 className="mt-4 text-base font-semibold text-[var(--text-primary)]">{title}</h3>
+      <p className="mt-1.5 max-w-sm text-sm text-[var(--text-secondary)]">{description}</p>
       {actionLabel && onAction && (
         <Button onClick={onAction} className="mt-6">
           {actionLabel}

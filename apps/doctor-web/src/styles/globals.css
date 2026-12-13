@@ -71,3 +71,46 @@
 .marquee-track:hover {
   animation-play-state: paused;
 }
+
+/* Champs de connexion : neutralise le fond bleu/jaune de l'auto-remplissage du navigateur. */
+.auth-field:-webkit-autofill,
+.auth-field:-webkit-autofill:hover,
+.auth-field:-webkit-autofill:focus {
+  -webkit-text-fill-color: #101828;
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+  caret-color: #101828;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+/* Impression d'une ordonnance : seule la feuille est imprimée, au format A4. */
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  .print-root,
+  .print-root * {
+    visibility: visible !important;
+  }
+  .print-root {
+    position: absolute;
+    inset: 0;
+  }
+  .print-hidden {
+    display: none !important;
+  }
+  .prescription-sheet {
+    max-width: none !important;
+    width: 100% !important;
+    min-height: 270mm;
+    aspect-ratio: auto !important;
+    box-shadow: none !important;
+    --tw-ring-shadow: 0 0 #0000 !important;
+    font-size: 11.5pt !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

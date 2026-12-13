@@ -11,16 +11,16 @@ import {
 import { Button } from '@/components/ui/button';
 
 const services = [
-  'Spécialités complètes',
-  'Services d\'urgence',
-  'Soins intensifs (USI)',
-  'Télémédecine avancée',
-  'Équipe pluridisciplinaire',
-  'Recherche & Développement',
-  'Imagerie médicale',
-  'Rééducation',
-  'Approche patient',
-  'Technologies de santé',
+  'Réservation hôpital → spécialiste',
+  'Priorités médicales intégrées',
+  'Résumé & pré-diagnostic IA',
+  'Téléconsultation vidéo sécurisée',
+  'Dossier patient & examens',
+  'Planning spécialistes',
+  'Validation admin des médecins',
+  'Suivi des demandes',
+  'Zones rurales & urbaines',
+  'Données confidentielles',
 ];
 
 
@@ -104,17 +104,17 @@ export function FeaturesSection() {
             transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
           >
             <h2 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-[#0c1445] sm:text-4xl lg:text-[2.75rem]">
-              Des Installations Médicales
+              Une plateforme conçue
               <br />
-              de Classe Mondiale
+              pour les hôpitaux
               <br />
-              <span className="text-primary-600">Conçues Pour Vous</span>
+              <span className="text-primary-600">et les spécialistes</span>
             </h2>
 
             <p className="mt-6 max-w-lg text-base leading-relaxed text-gray-600">
-              Découvrez le futur de la santé au Congo. Notre plateforme associe
-              expertise médicale locale et technologies de pointe pour offrir des
-              soins accessibles, fiables et adaptés aux réalités congolaises.
+              MedIA Care rapproche les centres de santé des spécialistes congolais :
+              priorisation clinique, dossier joint, IA de préparation et téléconsultation
+              vidéo — sans dépendre d’une appli patient à domicile.
             </p>
 
             {/* Services grid */}
@@ -138,7 +138,7 @@ export function FeaturesSection() {
               >
                 <a href="#contact">
                   <CalendarCheck className="h-4 w-4" />
-                  Prendre rendez-vous
+                  Contacter MedIA Care
                   <ArrowRight className="h-4 w-4" />
                 </a>
               </Button>

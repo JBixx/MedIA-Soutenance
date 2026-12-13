@@ -29,7 +29,8 @@ from app.modules.patients.service import (
 router = APIRouter(prefix="/patients", tags=["Patients"])
 
 
-@router.get("/", response_model=PatientListResponse)
+@router.get("", response_model=PatientListResponse)
+@router.get("/", response_model=PatientListResponse, include_in_schema=False)
 def get_patients(
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=100),
@@ -49,7 +50,8 @@ def get_patients(
     )
 
 
-@router.post("/", response_model=PatientResponse, status_code=201)
+@router.post("", response_model=PatientResponse, status_code=201)
+@router.post("/", response_model=PatientResponse, status_code=201, include_in_schema=False)
 def add_patient(
     data: PatientCreate,
     current_user: Doctor = Depends(get_current_user),

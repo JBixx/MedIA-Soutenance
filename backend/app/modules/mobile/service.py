@@ -170,7 +170,10 @@ def search_doctors(
     skip: int = 0,
     limit: int = 20,
 ) -> tuple[List[DoctorMobileResponse], int]:
-    query = db.query(Doctor).filter(Doctor.is_active == True, Doctor.status == "validated")
+    query = db.query(Doctor).filter(
+        Doctor.is_active == True,
+        Doctor.status == "validated",
+    )
 
     if specialty:
         query = query.filter(Doctor.specialty.ilike(f"%{specialty}%"))
@@ -191,7 +194,11 @@ def search_doctors(
 
 
 def get_doctor_detail(db: Session, doctor_id: UUID, patient_id: Optional[UUID] = None) -> DoctorMobileResponse:
-    doctor = db.query(Doctor).filter(Doctor.id == doctor_id, Doctor.is_active == True).first()
+    doctor = db.query(Doctor).filter(
+        Doctor.id == doctor_id,
+        Doctor.is_active == True,
+        Doctor.status == "validated",
+    ).first()
     if not doctor:
         raise HTTPException(status_code=404, detail="Médecin introuvable")
     return _doctor_to_mobile(db, doctor, patient_id)
@@ -200,7 +207,8 @@ def get_doctor_detail(db: Session, doctor_id: UUID, patient_id: Optional[UUID] =
 def get_popular_doctors(db: Session, patient_id: Optional[UUID] = None, limit: int = 10) -> List[DoctorMobileResponse]:
     """Get popular doctors sorted by average rating."""
     doctors = db.query(Doctor).filter(
-        Doctor.is_active == True, Doctor.status == "validated"
+        Doctor.is_active == True,
+        Doctor.status == "validated",
     ).all()
     doctor_list = [_doctor_to_mobile(db, d, patient_id) for d in doctors]
     doctor_list.sort(key=lambda d: d.rating, reverse=True)
@@ -219,7 +227,11 @@ def get_specialties(db: Session) -> list:
 # ─────────────────── Favorites ───────────────────
 
 def toggle_favorite(db: Session, patient_id: UUID, doctor_id: UUID) -> tuple[bool, str]:
-    doctor = db.query(Doctor).filter(Doctor.id == doctor_id).first()
+    doctor = db.query(Doctor).filter(
+        Doctor.id == doctor_id,
+        Doctor.is_active == True,
+        Doctor.status == "validated",
+    ).first()
     if not doctor:
         raise HTTPException(status_code=404, detail="Médecin introuvable")
 
@@ -244,7 +256,7 @@ def get_favorites(db: Session, patient_id: UUID) -> List[DoctorMobileResponse]:
     result = []
     for fav in favs:
         doctor = db.query(Doctor).filter(Doctor.id == fav.doctor_id).first()
-        if doctor:
+        if doctor and doctor.is_active and doctor.status == "validated":
             resp = _doctor_to_mobile(db, doctor, patient_id)
             result.append(resp)
     return result
@@ -253,7 +265,11 @@ def get_favorites(db: Session, patient_id: UUID) -> List[DoctorMobileResponse]:
 # ─────────────────── Reviews ───────────────────
 
 def create_review(db: Session, patient_id: UUID, data: CreateReviewRequest) -> Review:
-    doctor = db.query(Doctor).filter(Doctor.id == data.doctor_id).first()
+    doctor = db.query(Doctor).filter(
+        Doctor.id == data.doctor_id,
+        Doctor.is_active == True,
+        Doctor.status == "validated",
+    ).first()
     if not doctor:
         raise HTTPException(status_code=404, detail="Médecin introuvable")
 
@@ -302,7 +318,11 @@ def get_doctor_reviews(db: Session, doctor_id: UUID) -> List[ReviewResponse]:
 # ─────────────────── Appointments (Mobile Booking) ───────────────────
 
 def book_appointment(db: Session, patient_id: UUID, data: BookAppointmentRequest) -> Appointment:
-    doctor = db.query(Doctor).filter(Doctor.id == data.doctor_id).first()
+    doctor = db.query(Doctor).filter(
+        Doctor.id == data.doctor_id,
+        Doctor.is_active == True,
+        Doctor.status == "validated",
+    ).first()
     if not doctor:
         raise HTTPException(status_code=404, detail="Médecin introuvable")
 
@@ -310,16 +330,32 @@ def book_appointment(db: Session, patient_id: UUID, data: BookAppointmentRequest
     if not patient:
         raise HTTPException(status_code=404, detail="Patient introuvable")
 
+    # Titre explicite pour l’agenda médecin (téléconsultation, attente de confirmation)
+    appt_type = (data.type or "consultation").lower()
+    is_tele = "tele" in appt_type or appt_type == "teleconsultation"
+    title = (
+        f"Téléconsultation — {patient.first_name} {patient.last_name} (à confirmer)"
+        if is_tele
+        else f"Consultation — {patient.first_name} {patient.last_name}"
+    )
+    auto_note = (
+        "[App patient] Demande de téléconsultation. Merci de confirmer le créneau et, le jour J, d’ouvrir la salle vidéo pour le patient.\n"
+        if is_tele
+        else "[App patient] Nouveau rendez-vous.\n"
+    )
+    user_notes = (data.notes or "").strip()
+    combined_notes = auto_note + (user_notes + "\n" if user_notes else "")
+
     appointment = Appointment(
         doctor_id=data.doctor_id,
         patient_id=patient_id,
-        title=f"Consultation avec Dr. {doctor.first_name} {doctor.last_name}",
+        title=title,
         patient_name=f"{patient.first_name} {patient.last_name}",
         date=data.date,
         start_time=data.start_time,
         end_time=data.end_time,
-        type=data.type,
-        notes=data.notes,
+        type=data.type if data.type else "teleconsultation",
+        notes=combined_notes.rstrip() or None,
         status="scheduled",
     )
     db.add(appointment)
@@ -405,7 +441,11 @@ def cancel_appointment(db: Session, patient_id: UUID, appointment_id: UUID) -> A
 # ─────────────────── Payments ───────────────────
 
 def create_payment(db: Session, patient_id: UUID, data: CreatePaymentRequest) -> Payment:
-    doctor = db.query(Doctor).filter(Doctor.id == data.doctor_id).first()
+    doctor = db.query(Doctor).filter(
+        Doctor.id == data.doctor_id,
+        Doctor.is_active == True,
+        Doctor.status == "validated",
+    ).first()
     if not doctor:
         raise HTTPException(status_code=404, detail="Médecin introuvable")
 
@@ -443,6 +483,10 @@ def confirm_payment(db: Session, payment_id: UUID, patient_id: UUID) -> Payment:
         appointment = db.query(Appointment).filter(Appointment.id == payment.appointment_id).first()
         if appointment:
             appointment.status = "confirmed"
+            appt_type = (appointment.type or "").lower()
+            if "tele" in appt_type or appt_type == "teleconsultation":
+                from app.modules.consultations.service import ensure_appointment_video_room
+                ensure_appointment_video_room(appointment)
             db.commit()
 
     return payment

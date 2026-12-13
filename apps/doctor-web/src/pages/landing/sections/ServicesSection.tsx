@@ -11,34 +11,34 @@ import {
 const services = [
   {
     icon: Stethoscope,
-    title: 'Consultation Générale',
+    title: 'Réservation hôpital → spécialiste',
     description:
-      'Consultation médicale complète pour vos besoins courants : symptômes, conseils de santé et orientation.',
-    highlights: ['Diagnostic rapide', 'Suivi personnalisé', 'Ordonnance digitale'],
+      "Le personnel du centre de santé réserve directement une téléconsultation avec le spécialiste adapté au cas clinique.",
+    highlights: ['Créneaux en ligne', 'Suivi du statut', 'Visio sécurisée'],
     gradient: 'from-blue-500 to-cyan-500',
   },
   {
     icon: Heart,
-    title: 'Suivi Chronique',
+    title: 'Priorisation médicale',
     description:
-      'Accompagnement personnalisé pour les maladies chroniques : diabète, hypertension, asthme et plus.',
-    highlights: ['Rappels automatiques', 'Monitoring continu', 'Alertes IA'],
+      "Le degré d'urgence est fixé par le médecin ou l'infirmier au moment de la demande — intégré au workflow, pas un module séparé.",
+    highlights: ['Faible à critique', 'File priorisée', 'Visibilité spécialiste'],
     gradient: 'from-rose-500 to-pink-500',
   },
   {
     icon: ScanSearch,
-    title: 'Pré-diagnostic IA',
+    title: 'Résumé & pré-diagnostic IA',
     description:
-      "L'IA analyse vos symptômes pour orienter votre consultation et préparer le médecin en amont.",
-    highlights: ['Analyse en temps réel', 'Suggestions précises', 'Rapport détaillé'],
+      "L'IA analyse le dossier transmis (antécédents, symptômes, examens) et prépare le spécialiste avant la consultation.",
+    highlights: ['Résumé structuré', 'Pré-orientation', 'Gain de temps'],
     gradient: 'from-violet-500 to-purple-500',
   },
   {
     icon: PhoneCall,
-    title: 'Télé-urgence',
+    title: 'Dossier & examens joints',
     description:
-      "Premier avis médical en urgence, disponible 24h/24 pour une prise en charge rapide et efficace.",
-    highlights: ['Réponse < 5 min', 'Triage intelligent', 'Orientation urgences'],
+      "Joignez le carnet médical et les examens réalisés ou recommandés pour un avis spécialisé éclairé à distance.",
+    highlights: ['Carnet numérique', 'Notes d’examens', 'Traçabilité'],
     gradient: 'from-amber-500 to-orange-500',
   },
 ];
@@ -84,12 +84,12 @@ export function ServicesSection() {
             Nos Services
           </span>
           <h2 className="font-display text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl lg:text-5xl">
-            Des soins adaptés à{' '}
-            <span className="text-primary-600">chaque situation</span>
+            Des outils adaptés aux{' '}
+            <span className="text-primary-600">établissements</span>
           </h2>
           <p className="mt-5 text-lg leading-relaxed text-gray-600">
-            Des soins médicaux accessibles à tout moment, partout au Congo,
-            avec les meilleurs spécialistes du pays.
+            Une plateforme B2B pour rapprocher les centres de santé des spécialistes,
+            partout au Congo-Brazzaville.
           </p>
         </motion.div>
 

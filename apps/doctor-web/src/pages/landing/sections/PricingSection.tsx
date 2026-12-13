@@ -9,10 +9,10 @@ const plans = [
     price: '29 000 XAF',
     period: '/mois',
     featured: false,
-    description: 'Parfait pour démarrer vos téléconsultations.',
+    description: 'Pour démarrer la téléconsultation spécialiste.',
     features: [
-      'Jusqu’à 50 consultations/mois',
-      'Agenda et gestion des patients',
+      'Jusqu’à 50 téléconsultations/mois',
+      'Agenda et demandes hospitalières',
       'Support email',
     ],
   },
@@ -21,22 +21,24 @@ const plans = [
     price: '59 000 XAF',
     period: '/mois',
     featured: true,
-    description: 'Le plan recommandé pour les médecins actifs.',
+    description: 'Le plan recommandé pour les spécialistes actifs.',
     features: [
       'Consultations illimitées',
-      'Priorité dans la visibilité',
+      'File de demandes priorisées',
+      'Résumé IA inclus',
       'Support prioritaire',
       'Statistiques avancées',
     ],
   },
   {
-    name: 'Clinique',
+    name: 'Établissement',
     price: 'Sur devis',
     period: '',
     featured: false,
-    description: 'Pour cabinets et cliniques avec plusieurs praticiens.',
+    description: 'Pour centres de santé et hôpitaux multi-praticiens.',
     features: [
-      'Gestion multi-praticiens',
+      'Espace hôpital dédié',
+      'Réservation spécialistes + priorité',
       'Administration centralisée',
       'Accompagnement dédié',
     ],
@@ -59,7 +61,7 @@ export function PricingSection() {
             Plans d’abonnement MedIA Care
           </h2>
           <p className="mt-4 text-sm text-slate-600">
-            Choisissez le plan qui correspond à votre pratique médicale.
+            Choisissez le plan adapté à votre spécialité ou à votre établissement.
           </p>
         </motion.div>
 

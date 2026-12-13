@@ -4,44 +4,44 @@ import { Quote, Star, ChevronLeft, ChevronRight } from 'lucide-react';
 
 const testimonials = [
   {
-    text: "Depuis Brazzaville, j'ai pu consulter un cardiologue en moins de 10 minutes. Le résumé IA de ma consultation m'a permis de garder une trace claire de tout ce qui a été dit.",
-    author: 'Grâce Mouanda',
-    role: 'Patiente régulière',
+    text: "Depuis notre centre à Dolisie, nous obtenons un avis cardiologue en téléconsultation avec le dossier déjà résumé par l'IA. Un vrai gain pour nos patients qui ne peuvent pas se déplacer.",
+    author: 'Dr. Grâce Mouanda',
+    role: 'Médecin généraliste — centre de santé',
     rating: 5,
     avatar: 'GM',
   },
   {
-    text: "En tant que patient diabétique, le suivi régulier via MedIA Care a simplifié ma vie. Plus besoin de traverser la ville pour chaque contrôle. Les médecins sont professionnels et à l'écoute.",
+    text: "La priorisation intégrée à la réservation remplace l'ancien SOS : on fixe la gravité au moment de la demande, et le spécialiste voit immédiatement les cas critiques.",
     author: 'Serge Malonga',
-    role: 'Patient suivi chronique',
+    role: 'Infirmier coordinateur — Pointe-Noire',
     rating: 5,
     avatar: 'SM',
   },
   {
-    text: "J'ai utilisé la télé-urgence en pleine nuit depuis Pointe-Noire. Un médecin m'a répondu en moins de 5 minutes. Rassurant et efficace. Je recommande vivement !",
-    author: 'Béatrice Okamba',
-    role: 'Patiente urgences',
+    text: "En tant que spécialiste, le pré-diagnostic IA m'aide à préparer la visio avant même d'ouvrir la salle. Moins de temps perdu, meilleure qualité d'avis.",
+    author: 'Dr. Béatrice Okamba',
+    role: 'Spécialiste — Brazzaville',
     rating: 5,
     avatar: 'BO',
   },
   {
-    text: "Le pré-diagnostic IA m'a orienté vers le bon spécialiste du premier coup. Un gain de temps précieux quand on habite Dolisie. Bravo pour cette innovation congolaise !",
+    text: "Nous joignons examens et antécédents directement dans la demande. Le spécialiste arrive en consultation avec un contexte clair.",
     author: 'Patrick Moukala',
-    role: 'Patient ponctuel',
+    role: 'Directeur d’établissement — Owando',
     rating: 5,
     avatar: 'PM',
   },
   {
-    text: "Je vis à Owando et l'accès à un spécialiste était très compliqué. Grâce à MedIA Care, j'ai enfin pu consulter un dermatologue sans quitter ma ville. Service impeccable.",
+    text: "L'inscription des médecins reste simple depuis la landing, et l'admin valide les dossiers. La plateforme est pensée pour les réalités hospitalières congolaises.",
     author: 'Christelle Ngouabi',
-    role: 'Patiente téléconsultation',
+    role: 'Responsable qualité — Brazzaville',
     rating: 5,
     avatar: 'CN',
   },
   {
-    text: "L'interface est intuitive et adaptée à nos réalités. L'ordonnance est disponible immédiatement après la consultation. Un vrai progrès pour la santé au Congo.",
+    text: "Plus besoin d'une appli patient grand public : le parcours se fait à l'hôpital, là où le patient est déjà pris en charge.",
     author: 'Didier Makaya',
-    role: 'Patient prescription digitale',
+    role: 'Médecin chef — Impfondo',
     rating: 5,
     avatar: 'DM',
   },
@@ -110,7 +110,7 @@ export function TestimonialsSection() {
             </span>
             <h2 className="font-display text-3xl font-extrabold tracking-tight text-gray-900 sm:text-4xl lg:text-5xl">
               Ce que disent{' '}
-              <span className="text-primary-600">nos patients</span>
+              <span className="text-primary-600">nos partenaires</span>
             </h2>
           </motion.div>
 

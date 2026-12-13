@@ -1,4 +1,6 @@
 export { LoadingSpinner } from './LoadingSpinner';
+export { MedicalLoadingScreen } from './MedicalLoadingScreen';
+export { RouteFallback } from './RouteFallback';
 export {
   SkeletonCard,
   SkeletonTable,

@@ -1,138 +1,85 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, ChevronRight } from 'lucide-react';
+import {
+  Menu,
+  X,
+  ChevronRight,
+  Mail,
+  Phone,
+  HeartPulse,
+  Facebook,
+  Twitter,
+  Instagram,
+  Linkedin,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 import { ROUTES } from '@/constants/routes';
 
 const navLinks = [
   { label: 'Accueil', href: '#accueil' },
-  { label: 'Fonctionnalités', href: '#fonctionnalites' },
-  { label: 'Services', href: '#services' },
-  { label: 'À Propos', href: '#apropos' },
-  { label: 'Témoignages', href: '#temoignages' },
   { label: 'Contact', href: '#contact' },
 ];
 
 export function LandingNavbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState('accueil');
   const location = useLocation();
   const navigate = useNavigate();
   const isLanding = location.pathname === '/';
 
-  useEffect(() => {
-    if (!isLanding) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setActiveSection(entry.target.id);
-          }
-        });
-      },
-      { rootMargin: '-40% 0px -55% 0px' }
-    );
-
-    navLinks.forEach(({ href }) => {
-      const id = href.slice(1);
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    });
-
-    return () => observer.disconnect();
-  }, [isLanding]);
-
-  const scrollToSection = (
-    e: React.MouseEvent<HTMLAnchorElement>,
-    href: string
-  ) => {
-    e.preventDefault();
+  const goTo = (href: string) => {
+    setMobileMenuOpen(false);
     if (href.startsWith('#')) {
       if (isLanding) {
-        const id = href.slice(1);
-        const el = document.getElementById(id);
-        el?.scrollIntoView({ behavior: 'smooth' });
+        document.getElementById(href.slice(1))?.scrollIntoView({ behavior: 'smooth' });
       } else {
         navigate('/' + href);
       }
+      return;
     }
-    setMobileMenuOpen(false);
+    navigate(href);
   };
 
   return (
-    <header
-      className={cn(
-        'fixed top-0 z-50 w-full transition-all duration-300',
-        'bg-white/95 shadow-sm shadow-gray-200/60 backdrop-blur-lg'
-      )}
-    >
-      <nav className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Logo */}
+    <header className="fixed top-0 z-50 w-full bg-white/95 shadow-sm shadow-gray-200/60 backdrop-blur-lg">
+      <nav className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8 2xl:max-w-[92rem] min-[1920px]:max-w-[110rem]">
         <Link to={ROUTES.HOME} className="flex shrink-0 items-center gap-2">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 shadow-md shadow-primary-600/20">
-            <span className="text-lg font-extrabold text-white">M</span>
+            <HeartPulse className="h-5 w-5 text-white" />
           </div>
           <span className="font-display text-xl font-bold text-gray-900">
-            MedIA{' '}
-            <span className="text-primary-600">Care</span>
+            MedIA <span className="text-primary-600">Care</span>
           </span>
         </Link>
 
-        {/* Desktop nav links */}
         <div className="hidden items-center gap-1 md:flex">
-          {navLinks.map((link) => {
-            const isActive = activeSection === link.href.slice(1);
-            return (
-              <a
-                key={link.href}
-                href={link.href}
-                onClick={(e) => scrollToSection(e, link.href)}
-                className={cn(
-                  'relative rounded-lg px-4 py-2 text-sm font-medium transition-colors',
-                  isActive
-                    ? 'text-primary-600'
-                    : 'text-gray-600 hover:text-primary-600'
-                )}
-              >
-                {link.label}
-                {isActive && (
-                  <motion.span
-                    layoutId="nav-active"
-                    className="absolute bottom-0 left-2 right-2 h-0.5 rounded-full bg-primary-600"
-                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                  />
-                )}
-              </a>
-            );
-          })}
+          {navLinks.map((link) => (
+            <button
+              key={link.label}
+              type="button"
+              onClick={() => goTo(link.href)}
+              className="rounded-lg px-3 py-2 text-sm font-medium text-gray-600 transition-colors hover:text-primary-600 lg:px-4"
+            >
+              {link.label}
+            </button>
+          ))}
         </div>
 
-        {/* Desktop CTA */}
         <div className="hidden items-center gap-3 md:flex">
-          <Button
-            variant="outline"
-            asChild
-            className="rounded-xl border-gray-200 font-medium"
-          >
+          <Button variant="outline" asChild className="rounded-xl border-gray-200 font-medium">
             <Link to={ROUTES.LOGIN}>Connexion</Link>
           </Button>
-          <Button
-            asChild
-            className="rounded-xl bg-primary-600 font-medium shadow-md shadow-primary-600/20 hover:bg-primary-700"
-          >
+          <Button asChild className="rounded-xl bg-primary-600 font-medium shadow-md shadow-primary-600/20 hover:bg-primary-700">
             <Link to={ROUTES.REGISTER} className="flex items-center gap-1.5">
-              Commencer
+              S’inscrire
               <ChevronRight className="h-4 w-4" />
             </Link>
           </Button>
         </div>
 
-        {/* Mobile menu button */}
         <button
           type="button"
-          className="inline-flex items-center justify-center rounded-xl p-2.5 text-gray-600 hover:bg-gray-100 md:hidden"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary-600 text-white shadow-md shadow-primary-600/25 md:hidden"
           onClick={() => setMobileMenuOpen(true)}
           aria-label="Ouvrir le menu"
         >
@@ -140,7 +87,6 @@ export function LandingNavbar() {
         </button>
       </nav>
 
-      {/* Mobile slide-in menu */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <>
@@ -148,57 +94,92 @@ export function LandingNavbar() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm md:hidden"
+              className="fixed inset-0 z-[60] bg-black/45 md:hidden"
               onClick={() => setMobileMenuOpen(false)}
               aria-hidden="true"
             />
-            <motion.div
-              initial={{ x: '100%' }}
+            <motion.aside
+              initial={{ x: '-100%' }}
               animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'tween', duration: 0.3, ease: 'easeInOut' }}
-              className="fixed right-0 top-0 z-50 flex h-full w-80 flex-col bg-white shadow-2xl md:hidden"
+              exit={{ x: '-100%' }}
+              transition={{ type: 'tween', duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+              className="fixed inset-y-0 left-0 z-[70] flex w-[78%] max-w-[340px] flex-col bg-[#0c1445] text-white md:hidden"
             >
-              <div className="flex h-[72px] items-center justify-between border-b border-gray-100 px-5">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-600">
-                    <span className="text-base font-extrabold text-white">M</span>
+              <div className="flex items-center justify-between px-5 py-5">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-600">
+                    <HeartPulse className="h-5 w-5 text-white" />
                   </div>
-                  <span className="font-display text-lg font-bold text-gray-900">
+                  <span className="text-lg font-extrabold uppercase tracking-[0.12em]">
                     MedIA Care
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-xl p-2 text-gray-500 hover:bg-gray-100"
+                  className="rounded-md p-1.5 text-white/80 hover:bg-white/10"
                   aria-label="Fermer le menu"
                 >
-                  <X className="h-5 w-5" />
+                  <X className="h-6 w-6" />
                 </button>
               </div>
-              <div className="flex flex-1 flex-col gap-1 p-4">
-                {navLinks.map((link) => (
-                  <a
-                    key={link.href}
-                    href={link.href}
-                    onClick={(e) => scrollToSection(e, link.href)}
-                    className="rounded-xl px-4 py-3 text-base font-medium text-gray-700 transition-colors hover:bg-primary-50 hover:text-primary-600"
-                  >
-                    {link.label}
-                  </a>
+
+              <nav className="flex-1 overflow-y-auto px-2 pt-2">
+                {[
+                  ...navLinks,
+                  { label: 'Connexion', href: ROUTES.LOGIN },
+                  { label: 'Inscription', href: ROUTES.REGISTER },
+                ].map((item, index, arr) => (
+                  <div key={item.label} className="border-b border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (item.href.startsWith('mailto:')) {
+                          window.location.href = item.href;
+                          setMobileMenuOpen(false);
+                          return;
+                        }
+                        goTo(item.href);
+                      }}
+                      className="flex w-full items-center justify-between px-4 py-4 text-left text-[15px] font-medium capitalize"
+                    >
+                      <span>{item.label}</span>
+                      {index < arr.length - 1 && (
+                        <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary-600">
+                          <ChevronRight className="h-4 w-4" />
+                        </span>
+                      )}
+                    </button>
+                  </div>
                 ))}
-                <div className="mt-4 flex flex-col gap-3 border-t border-gray-100 pt-5">
-                  <Button variant="outline" asChild className="w-full rounded-xl">
-                    <Link to={ROUTES.LOGIN}>Connexion</Link>
-                  </Button>
-                  <Button asChild className="w-full rounded-xl bg-primary-600">
-                    <Link to={ROUTES.REGISTER}>Commencer</Link>
-                  </Button>
+
+                <div className="space-y-4 px-4 py-8">
+                  <a href="mailto:contact@media-care.cg" className="flex items-center gap-3 text-sm text-white/85">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-600">
+                      <Mail className="h-4 w-4" />
+                    </span>
+                    contact@media-care.cg
+                  </a>
+                  <a href="tel:+242065000000" className="flex items-center gap-3 text-sm text-white/85">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-600">
+                      <Phone className="h-4 w-4" />
+                    </span>
+                    +242 06 500 00 00
+                  </a>
                 </div>
+              </nav>
+
+              <div className="flex items-center gap-3 px-6 pb-8">
+                {[Twitter, Facebook, Linkedin, Instagram].map((Icon, i) => (
+                  <span
+                    key={i}
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white/80"
+                  >
+                    <Icon className="h-4 w-4" />
+                  </span>
+                ))}
               </div>
-            </motion.div>
+            </motion.aside>
           </>
         )}
       </AnimatePresence>

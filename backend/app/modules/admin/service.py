@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import os
+import shutil
 from typing import Optional
 from uuid import UUID
 
@@ -7,6 +8,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.security import hash_password, verify_password
 from app.modules.admin.models import Admin
 from app.modules.admin.schemas import AdminProfileUpdateRequest, AdminDoctorUpdateRequest
@@ -157,12 +159,28 @@ def update_doctor_status(db: Session, doctor_id: UUID, status_value: str) -> Doc
         temporary_password = generate_temporary_password()
         doctor.hashed_password = hash_password(temporary_password)
         doctor.must_change_password = True
+        if doctor.contract_status != "approved" or not doctor.contract_path:
+            doctor.contract_status = "none"
 
     db.commit()
     db.refresh(doctor)
-    if temporary_password:
-        send_doctor_approval_email_with_temporary_password(doctor, temporary_password)
+    _deliver_credentials(doctor, temporary_password)
     return doctor
+
+
+def _deliver_credentials(doctor: Doctor, temporary_password: Optional[str]) -> None:
+    """
+    Envoie les identifiants par e-mail. En cas d'échec SMTP, le mot de passe temporaire est
+    rendu à l'administrateur (une seule fois, dans la réponse) pour qu'il le transmette lui-même.
+    """
+    doctor.approval_email_sent = None
+    doctor.temporary_password = None
+    if not temporary_password:
+        return
+    sent = send_doctor_approval_email_with_temporary_password(doctor, temporary_password)
+    doctor.approval_email_sent = sent
+    if not sent:
+        doctor.temporary_password = temporary_password
 
 
 def update_doctor_account(
@@ -189,6 +207,8 @@ def update_doctor_account(
         temporary_password = generate_temporary_password()
         doctor.hashed_password = hash_password(temporary_password)
         doctor.must_change_password = True
+        if doctor.contract_status != "approved" or not doctor.contract_path:
+            doctor.contract_status = "none"
 
     for field in ("first_name", "last_name", "phone", "city", "specialty", "hospital", "is_active"):
         value = getattr(payload, field)
@@ -197,8 +217,7 @@ def update_doctor_account(
 
     db.commit()
     db.refresh(doctor)
-    if temporary_password:
-        send_doctor_approval_email_with_temporary_password(doctor, temporary_password)
+    _deliver_credentials(doctor, temporary_password)
     return doctor
 
 
@@ -206,6 +225,8 @@ def delete_doctor_account(db: Session, doctor_id: UUID) -> None:
     doctor = get_doctor_or_404(db, doctor_id)
     db.delete(doctor)
     db.commit()
+    # Contrat signé (données personnelles) : supprimé avec le compte.
+    shutil.rmtree(os.path.join(settings.PRIVATE_UPLOAD_DIR, "contracts", str(doctor_id)), ignore_errors=True)
 
 
 def to_upload_url(path: Optional[str]) -> Optional[str]:
@@ -249,7 +270,7 @@ def update_admin_profile(db: Session, admin: Admin, payload: AdminProfileUpdateR
             )
         if not verify_password(payload.current_password, admin.hashed_password):
             raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
+                status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Mot de passe actuel incorrect",
             )
         admin.hashed_password = hash_password(payload.new_password)

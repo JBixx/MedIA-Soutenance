@@ -20,14 +20,7 @@ const typeConfig: Record<DocumentType, { icon: React.ElementType; label: string 
   other: { icon: FileText, label: 'Autre' },
 };
 
-const mockDocuments: DocumentItem[] = [
-  { id: '1', name: 'Ordonnance Metformine - 10/02/2025', type: 'prescription', date: '2025-02-10', size: '245 Ko' },
-  { id: '2', name: 'Bilan sanguin complet - 05/02/2025', type: 'lab_result', date: '2025-02-05', size: '1.2 Mo' },
-  { id: '3', name: 'Radiographie thoracique - 15/01/2025', type: 'imaging', date: '2025-01-15', size: '3.4 Mo' },
-  { id: '4', name: 'Ordonnance Lisinopril - 01/03/2024', type: 'prescription', date: '2024-03-01', size: '198 Ko' },
-  { id: '5', name: 'Glycémie à jeun - 20/01/2025', type: 'lab_result', date: '2025-01-20', size: '156 Ko' },
-  { id: '6', name: 'Compte-rendu consultation - 10/02/2025', type: 'other', date: '2025-02-10', size: '89 Ko' },
-];
+const mockDocuments: DocumentItem[] = [];
 
 const filterOptions: { value: string; label: string }[] = [
   { value: 'all', label: 'Tous' },
@@ -83,6 +76,9 @@ export function DocumentsTab() {
       </div>
 
       {/* Document grid */}
+      {filteredDocs.length === 0 ? (
+        <p className="py-8 text-center text-sm text-gray-500">Aucun document enregistré pour ce patient.</p>
+      ) : (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {filteredDocs.map((doc) => {
           const config = typeConfig[doc.type];
@@ -120,6 +116,7 @@ export function DocumentsTab() {
           );
         })}
       </div>
+      )}
     </div>
   );
 }

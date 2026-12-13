@@ -14,7 +14,7 @@ from sqlalchemy import (
     Integer,
     Enum as SAEnum,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -62,9 +62,23 @@ class Doctor(Base):
     status = Column(
         String(20), nullable=False, default="pending"
     )  # pending | validated | rejected
+    # v2: specialist (médecin) | hospital (personnel centre de santé)
+    account_role = Column(String(20), nullable=False, default="specialist")
     is_active = Column(Boolean, default=True)
     must_change_password = Column(Boolean, default=False, nullable=False)
+    # Contrat de collaboration (accueil d'un médecin validé) :
+    # none (à fournir) | submitted (reçu, à vérifier) | approved | rejected (à renvoyer)
+    # Les comptes antérieurs à cette étape sont considérés comme « approved ».
+    contract_status = Column(String(20), nullable=False, default="approved", server_default="approved")
+    contract_path = Column(String(500), nullable=True)
+    contract_submitted_at = Column(DateTime(timezone=True), nullable=True)
+    contract_reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    contract_note = Column(Text, nullable=True)
     avatar = Column(String(500), nullable=True)
+    # Incrémentée pour invalider toutes les sessions (changement de mot de passe, « déconnecter partout »).
+    token_version = Column(Integer, nullable=False, default=0)
+    # Préférences de notification : {"requests": bool, "payments": bool, "messages": bool}
+    preferences = Column(JSONB, nullable=True)
 
     # Timestamps
     created_at = Column(

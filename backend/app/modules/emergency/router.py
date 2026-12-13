@@ -1,5 +1,8 @@
 """
-Emergency API routes (for emergency-web and patient-mobile).
+Emergency API routes (v1 télé-urgence).
+
+Soft-deprecated in MedIA Care v2: kept for legacy mobile/emergency-web demos.
+Priority is now integrated into hospital teleconsult booking (`/hospital/*`).
 """
 
 from typing import Optional, List

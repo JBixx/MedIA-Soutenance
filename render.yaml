@@ -1,0 +1,44 @@
+# Blueprint Render : API FastAPI de MedIA Care.
+# La base PostgreSQL est hébergée sur Supabase (DATABASE_URL = chaîne du pooler Supavisor,
+# compatible IPv4) ; le frontend est hébergé sur Vercel.
+services:
+  - type: web
+    name: media-care-backend
+    runtime: python
+    rootDir: backend
+    plan: free
+    region: frankfurt
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /health
+    # Déploiement déclenché par la CI/CD GitHub Actions (deploy hook) une fois les tests passés.
+    autoDeploy: false
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: DEBUG
+        value: "false"
+      - key: DATABASE_URL
+        sync: false # chaîne de connexion Supabase (pooler, sslmode=require)
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: DB_MAX_OVERFLOW
+        value: "5"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false # ex. https://media-care.vercel.app
+      - key: CORS_ORIGIN_REGEX
+        sync: false # ex. ^https://media-care(-[a-z0-9-]+)?\.vercel\.app$ (aperçus Vercel)
+      - key: FRONTEND_URL
+        sync: false # URL publique Vercel (liens envoyés par e-mail)
+      - key: AI_PROVIDER
+        value: medai
+      - key: AI_PREDICTION_URL
+        value: https://media-care-api.onrender.com
+      - key: AI_TIMEOUT_SECONDS
+        value: "12"
+      - key: ADMIN_DEFAULT_EMAIL
+        sync: false
+      - key: ADMIN_DEFAULT_PASSWORD
+        sync: false

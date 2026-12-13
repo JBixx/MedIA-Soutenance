@@ -8,6 +8,8 @@ import { APP_CONFIG } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
 import { fetchDoctorById, updateDoctorReviewStatus, type AdminDoctorCandidate } from '@/services/api/admin';
 import { isAxiosError } from 'axios';
+import { HeroBanner } from '@/components/ui/HeroBanner';
+import { AdminContractPanel, CredentialsNotice } from './AdminContractPanel';
 
 export function AdminDoctorReviewDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -39,7 +41,12 @@ export function AdminDoctorReviewDetailPage() {
     try {
       const updated = await updateDoctorReviewStatus(id, status);
       setDoctor(updated);
-      success(status === 'validated' ? 'Candidature validée' : 'Candidature rejetée');
+      if (status === 'validated') {
+        if (updated.approval_email_sent === false) error('Candidature validée, mais l’e-mail n’a pas pu être envoyé : transmettez les identifiants affichés.');
+        else success('Candidature validée — identifiants envoyés par e-mail au médecin.');
+      } else {
+        success('Candidature rejetée');
+      }
     } catch (err) {
       const message = isAxiosError(err) ? err.response?.data?.detail ?? 'Action impossible' : 'Action impossible';
       error(message);
@@ -60,17 +67,10 @@ export function AdminDoctorReviewDetailPage() {
         Retour aux candidatures
       </Button>
 
-      <section className="preclinic-card relative overflow-hidden border-0 px-6 py-7 md:px-8">
-        <div className="absolute inset-0 bg-[linear-gradient(135deg,#2B8C7E_0%,#1E9E8E_100%)]" />
-        <div className="absolute inset-0 opacity-10 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:16px_16px]" />
-        <div className="relative z-10 max-w-[66%] text-white">
-          <h2 className="text-2xl font-semibold tracking-tight md:text-[30px]">Dossier de candidature</h2>
-          <p className="mt-2 max-w-[620px] text-sm leading-6 text-white/85">
-            Analyse détaillée de Dr. {doctor.first_name} {doctor.last_name} avant décision finale.
-          </p>
-        </div>
-        <img src="/images/medecin11.png" alt="Candidature" className="absolute bottom-0 right-4 hidden h-[150px] w-[150px] object-contain md:block" />
-      </section>
+      <HeroBanner
+        title="Dossier de candidature"
+        subtitle={`Analyse détaillée de Dr. ${doctor.first_name} ${doctor.last_name} avant décision finale.`}
+      />
 
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
         <section className="preclinic-card rounded-[16px] p-5">
@@ -101,6 +101,9 @@ export function AdminDoctorReviewDetailPage() {
         </section>
       </div>
 
+      <CredentialsNotice doctor={doctor} />
+      <AdminContractPanel doctor={doctor} onChange={(patch) => setDoctor((d) => (d ? { ...d, ...patch } : d))} />
+
       <section className="preclinic-card rounded-[16px] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -118,7 +121,7 @@ export function AdminDoctorReviewDetailPage() {
               Rejeter
             </Button>
             <Button
-              className="rounded-full bg-[var(--primary)] px-5 shadow-[0_10px_20px_rgba(43,140,126,0.25)] hover:bg-[var(--primary-dark)]"
+              className="rounded-full bg-[var(--primary)] px-5 shadow-[0_10px_20px_rgb(var(--primary-rgb)/0.25)] hover:bg-[var(--primary-dark)]"
               disabled={saving}
               onClick={() => void handleDecision('validated')}
             >
@@ -134,7 +137,7 @@ export function AdminDoctorReviewDetailPage() {
 
 function Info({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-[var(--border)] bg-[#FBFCFD] px-3 py-2">
+    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2">
       <p className="text-xs text-[var(--text-secondary)]">{label}</p>
       <p className="text-sm font-semibold text-[var(--text-primary)]">{value}</p>
     </div>
@@ -144,7 +147,7 @@ function Info({ label, value }: { label: string; value: string }) {
 function DocRow({ label, href, backendOrigin }: { label: string; href?: string; backendOrigin: string }) {
   if (!href) {
     return (
-      <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[#FBFCFD] px-3 py-2">
+      <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2">
         <span className="text-sm text-[var(--text-primary)]">{label}</span>
         <span className="text-xs text-[var(--text-secondary)]">Non fourni</span>
       </div>
@@ -155,7 +158,7 @@ function DocRow({ label, href, backendOrigin }: { label: string; href?: string; 
       href={`${backendOrigin}${href}`}
       target="_blank"
       rel="noreferrer"
-      className="flex items-center justify-between rounded-xl border border-[#d9eee9] bg-[#f6fcfa] px-3 py-2 transition hover:bg-[#effaf6]"
+      className="flex items-center justify-between rounded-xl border border-[var(--primary-border)] bg-[#f6fcfa] px-3 py-2 transition hover:bg-[#effaf6]"
     >
       <span className="text-sm font-medium text-[var(--text-primary)]">{label}</span>
       <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]">

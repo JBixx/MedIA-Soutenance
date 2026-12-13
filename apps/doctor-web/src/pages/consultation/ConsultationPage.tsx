@@ -17,11 +17,13 @@ import { ConsultationNotes } from './components/ConsultationNotes';
 import { PrescriptionForm } from './components/PrescriptionForm';
 import { PatientInfoSidebar } from './components/PatientInfoSidebar';
 import { ConsultationTimer } from './components/ConsultationTimer';
-import { mockPatients } from '@/mocks/patients.mock';
 import { ROUTES } from '@/constants/routes';
 import { createTeleconsultationRoom } from '@/services/api/teleconsultation';
+import { fetchDoctorPatient } from '@/services/api/patients';
 import { useAuthStore } from '@/store/authStore';
 import { useToast } from '@/components/ui/toast';
+import { MedicalLoadingScreen } from '@/components/common/MedicalLoadingScreen';
+import type { Patient } from '@/types';
 
 export function ConsultationPage() {
   const navigate = useNavigate();
@@ -33,21 +35,40 @@ export function ConsultationPage() {
   const [notesPreview] = useState('Examen clinique normal. Pas de signe d\'alerte.');
   const [roomId, setRoomId] = useState<string | null>(null);
   const [creatingRoom, setCreatingRoom] = useState(false);
+  const [patient, setPatient] = useState<Patient | null>(null);
+  const [patientLoading, setPatientLoading] = useState(true);
 
-  const patient = useMemo(
-    () => mockPatients.find((p) => p.id === id) ?? mockPatients[0],
-    [id]
-  );
-  const patientName = `${patient.firstName} ${patient.lastName}`;
-  const prescriptionsCount = 2; // Simulated
   const allowedPatientId = sessionStorage.getItem('consultation_allowed_patient');
-  const isAccessAllowed = allowedPatientId === patient.id;
+  const isAccessAllowed = Boolean(id && allowedPatientId === id);
   const doctorFullName = useMemo(() => {
     if (!user) return 'Médecin';
     return `Dr. ${user.firstName} ${user.lastName}`;
   }, [user]);
 
   useEffect(() => {
+    if (!id || !isAccessAllowed) {
+      setPatientLoading(false);
+      return;
+    }
+    let mounted = true;
+    void (async () => {
+      setPatientLoading(true);
+      try {
+        const data = await fetchDoctorPatient(id);
+        if (mounted) setPatient(data);
+      } catch {
+        if (mounted) setPatient(null);
+      } finally {
+        if (mounted) setPatientLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [id, isAccessAllowed]);
+
+  useEffect(() => {
+    if (!isAccessAllowed) return;
     let mounted = true;
     const bootRoom = async () => {
       setCreatingRoom(true);
@@ -66,7 +87,7 @@ export function ConsultationPage() {
     return () => {
       mounted = false;
     };
-  }, [error]);
+  }, [error, isAccessAllowed]);
 
   if (!isAccessAllowed) {
     return (
@@ -83,6 +104,29 @@ export function ConsultationPage() {
       </div>
     );
   }
+
+  if (patientLoading) {
+    return <MedicalLoadingScreen message="Chargement du dossier patient…" />;
+  }
+
+  if (!patient) {
+    return (
+      <div className="flex h-[70vh] items-center justify-center">
+        <div className="preclinic-card max-w-xl p-6 text-center">
+          <h2 className="text-xl font-semibold text-[var(--text-primary)]">Patient introuvable</h2>
+          <p className="mt-2 text-sm text-[var(--text-secondary)]">
+            Ce dossier n&apos;existe pas dans la base ou l&apos;accès est refusé.
+          </p>
+          <Button className="mt-5 bg-[var(--primary)] hover:bg-[var(--primary-dark)]" onClick={() => navigate(ROUTES.PATIENTS)}>
+            Aller vers Patients
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const patientName = `${patient.firstName} ${patient.lastName}`;
+  const prescriptionsCount = patient.currentMedications.length;
 
   const handleEndConsultation = () => {
     setEndModalOpen(false);
@@ -141,15 +185,14 @@ export function ConsultationPage() {
         {/* Left - Video */}
         <div className="flex-[7] p-4">
           {creatingRoom || !roomId ? (
-            <div className="preclinic-card flex h-full items-center justify-center p-6 text-sm text-[var(--text-secondary)]">
-              Initialisation de la salle de téléconsultation...
-            </div>
+            <MedicalLoadingScreen className="h-full" message="Connexion à la téléconsultation…" />
           ) : (
             <VideoInterface
               roomId={roomId}
-              participantId={user?.id ?? `doctor-${patient.id}`}
+              participantId={user?.id ?? patient.id}
               participantName={doctorFullName}
               participantRole="doctor"
+              meetingTitle={patientName}
               onLeave={() => setEndModalOpen(true)}
             />
           )}

@@ -85,14 +85,12 @@ export function EmergencyDashboard() {
       <HeroBanner
         title="Centre d'urgences"
         subtitle="Gestion en temps réel des alertes critiques, priorisation médicale et suivi des prises en charge."
-        imageSrc="/images/medecin12.png"
-        imageAlt="Urgence médicale"
       />
 
       <EmergencyAlertBanner count={pendingCount} onViewUrgencies={() => setFilter('all')} />
 
       {loading && (
-        <div className="rounded-xl border border-[var(--border)] bg-[#FBFCFD] px-4 py-2 text-xs text-[var(--text-secondary)]">
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs text-[var(--text-secondary)]">
           Chargement des alertes...
         </div>
       )}
@@ -106,7 +104,7 @@ export function EmergencyDashboard() {
               className={cn(
                 'rounded-full border px-4 py-2 text-sm font-medium transition-colors',
                 filter === pill.key
-                  ? 'border-[var(--primary)] bg-[var(--primary)] text-white shadow-[0_8px_18px_rgba(43,140,126,0.2)]'
+                  ? 'border-[var(--primary)] bg-[var(--primary)] text-white shadow-[0_8px_18px_rgb(var(--primary-rgb)/0.2)]'
                   : 'border-[var(--border)] bg-[#F7F9FB] text-[var(--text-secondary)] hover:bg-[#EFF3F6]'
               )}
             >
@@ -118,7 +116,7 @@ export function EmergencyDashboard() {
 
       {/* Grid */}
       {filteredEmergencies.length === 0 ? (
-        <div className="preclinic-card flex flex-col items-center justify-center rounded-[16px] border-2 border-dashed border-[var(--border)] bg-[#FBFCFD] py-16">
+        <div className="preclinic-card flex flex-col items-center justify-center rounded-[16px] border-2 border-dashed border-[var(--border)] bg-[var(--surface-muted)] py-16">
           <p className="text-[var(--text-secondary)]">
             Aucune urgence ne correspond à ce filtre.
           </p>

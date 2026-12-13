@@ -35,6 +35,13 @@ class DoctorApprovalItem(BaseModel):
     license_doc_url: Optional[str] = None
     is_active: bool
     created_at: datetime
+    contract_status: str = "approved"
+    contract_submitted_at: Optional[datetime] = None
+    contract_reviewed_at: Optional[datetime] = None
+    contract_note: Optional[str] = None
+    # Renseignés uniquement juste après une validation
+    approval_email_sent: Optional[bool] = None
+    temporary_password: Optional[str] = None
 
 
 class DoctorStatusUpdateRequest(BaseModel):

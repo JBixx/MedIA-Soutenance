@@ -1,83 +1,52 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import {
-  Video,
-  UserPlus,
-  AlertCircle,
-  Sparkles,
-} from 'lucide-react';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { ArrowUpRight, CalendarPlus, ClipboardList, MessageCircle, Wallet } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { ROUTES } from '@/constants/routes';
-import { cn } from '@/lib/utils';
 
-const actions = [
-  {
-    label: 'Nouvelle Consultation',
-    icon: Video,
-    href: ROUTES.CONSULTATIONS,
-    color: 'bg-primary-50 text-primary-600 hover:bg-primary-100',
-  },
-  {
-    label: 'Ajouter Patient',
-    icon: UserPlus,
-    href: ROUTES.PATIENTS,
-    color: 'bg-success-50 text-success-600 hover:bg-success-100',
-  },
-  {
-    label: 'Voir Urgences',
-    icon: AlertCircle,
-    href: ROUTES.EMERGENCY,
-    color: 'bg-danger-50 text-danger-600 hover:bg-danger-100',
-  },
-  {
-    label: 'Résumé IA',
-    icon: Sparkles,
-    href: ROUTES.DASHBOARD,
-    color: 'bg-purple-50 text-purple-600 hover:bg-purple-100',
-  },
+type Tone = 'primary' | 'green' | 'pink' | 'violet';
+
+const actions: Array<{ label: string; hint: string; icon: LucideIcon; href: string; tone: Tone }> = [
+  { label: 'Planning', hint: 'Créneaux & visios', icon: CalendarPlus, href: ROUTES.SCHEDULE, tone: 'primary' },
+  { label: 'Demandes', hint: 'Établissements', icon: ClipboardList, href: ROUTES.REQUESTS, tone: 'pink' },
+  { label: 'Messages', hint: 'Échanges sécurisés', icon: MessageCircle, href: ROUTES.MESSAGES, tone: 'violet' },
+  { label: 'Paiements', hint: 'Revenus & factures', icon: Wallet, href: ROUTES.PAYMENTS, tone: 'green' },
 ];
 
 export function QuickActions() {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
+    <motion.section
+      initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: 0.3 }}
+      className="preclinic-card h-full p-5"
     >
-      <Card className="shadow-card">
-        <CardHeader>
-          <CardTitle className="text-lg font-semibold">
-            Actions Rapides
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 gap-3">
-            {actions.map((action) => {
-              const Icon = action.icon;
-              return (
-                <Link
-                  key={action.label}
-                  to={action.href}
-                  className={cn(
-                    'flex flex-col items-center justify-center gap-2 rounded-lg p-4 transition-colors',
-                    action.color
-                  )}
-                >
-                  <Icon className="h-6 w-6" />
-                  <span className="text-center text-sm font-medium">
-                    {action.label}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
-    </motion.div>
+      <h3 className="text-[18px] font-semibold text-[var(--text-primary)] md:text-[20px]">Actions Rapides</h3>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        {actions.map((action) => {
+          const Icon = action.icon;
+          return (
+            <Link
+              key={action.label}
+              to={action.href}
+              className="group relative flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-4 transition-all hover:-translate-y-0.5 hover:border-transparent hover:shadow-[var(--shadow-hover)]"
+              style={
+                action.tone === 'primary'
+                  ? { ['--tile-bg' as string]: 'var(--primary-light)', ['--tile-fg' as string]: 'var(--primary)' }
+                  : { ['--tile-bg' as string]: `var(--tone-${action.tone}-bg)`, ['--tile-fg' as string]: `var(--tone-${action.tone}-fg)` }
+              }
+            >
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--tile-bg)] text-[var(--tile-fg)]">
+                <Icon className="h-5 w-5" />
+              </span>
+              <span>
+                <span className="block text-sm font-semibold text-[var(--text-primary)]">{action.label}</span>
+                <span className="block text-xs text-[var(--text-secondary)]">{action.hint}</span>
+              </span>
+              <ArrowUpRight className="absolute right-3 top-3 h-4 w-4 text-[var(--text-muted)] transition-colors group-hover:text-[var(--tile-fg)]" />
+            </Link>
+          );
+        })}
+      </div>
+    </motion.section>
   );
 }

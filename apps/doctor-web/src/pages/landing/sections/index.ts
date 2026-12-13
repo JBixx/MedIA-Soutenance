@@ -7,3 +7,4 @@ export { StatsSection } from './StatsSection';
 export { HowItWorksSection } from './HowItWorksSection';
 export { CTASection } from './CTASection';
 export { PricingSection } from './PricingSection';
+export { LandingFooter } from './LandingFooter';

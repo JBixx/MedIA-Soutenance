@@ -1,41 +1,20 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Mail,
-  Lock,
-  Eye,
-  EyeOff,
-  Shield,
-  ArrowRight,
-  Heart,
-  Activity,
-} from 'lucide-react';
-import { useAuthStore } from '@/store/authStore';
+import { motion } from 'framer-motion';
+import { AlertCircle, ArrowRight, BellRing, HeartPulse, Loader2, Lock, Mail, Shield, Sparkles, Video } from 'lucide-react';
+import { consumeAuthRedirect, useAuthStore, WrongSurfaceError, homeForRole } from '@/store/authStore';
 import { loginSchema, type LoginFormData } from '@/utils/validators';
 import { ROUTES } from '@/constants/routes';
+import { APP_CONFIG } from '@/constants/config';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-
-const images = ['/images/medecin7.png', '/images/docteur3.png'];
+import { AuthField } from '@/components/auth/AuthField';
 
 export function LoginPage() {
-  const [showPassword, setShowPassword] = useState(false);
-  const [currentImg, setCurrentImg] = useState(0);
-  const [loginRole, setLoginRole] = useState<'doctor' | 'admin'>('doctor');
+  const [wrongSurfaceUrl, setWrongSurfaceUrl] = useState<string | null>(null);
   const navigate = useNavigate();
   const { login, isLoading, error } = useAuthStore();
-
-  // Auto-switch image every 5 seconds
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentImg((prev) => (prev + 1) % images.length);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, []);
 
   const {
     register,
@@ -47,256 +26,220 @@ export function LoginPage() {
   });
 
   const onSubmit = async (data: LoginFormData) => {
+    setWrongSurfaceUrl(null);
     try {
-      await login(data.email, data.password, loginRole);
-      navigate(loginRole === 'admin' ? ROUTES.ADMIN_DASHBOARD : ROUTES.DASHBOARD);
-    } catch {
-      // Error handled by store
+      await login(data.email, data.password);
+      const user = useAuthStore.getState().user;
+      navigate(consumeAuthRedirect() ?? (user ? homeForRole(user.role) : ROUTES.DASHBOARD));
+    } catch (err) {
+      if (err instanceof WrongSurfaceError) {
+        setWrongSurfaceUrl(err.redirectUrl || APP_CONFIG.HOSPITAL_APP_URL);
+      }
     }
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-gray-50">
-      {/* ══════════ Left — Form ══════════ */}
-      <div className="flex w-full flex-col justify-between bg-white px-6 py-4 sm:px-8 lg:w-[44%] lg:px-10 xl:px-14">
-        <div className="h-8" />
+    <div className="min-h-screen bg-[#f4f6f9] lg:grid lg:grid-cols-2">
+      <div className="relative h-44 overflow-hidden bg-[var(--primary)] lg:hidden">
+        <div className="absolute inset-0 bg-gradient-to-br from-[var(--primary)] via-[var(--primary-dark)] to-[#0c1445]" />
+        <img
+          src="/images/medecin7.png"
+          alt=""
+          className="absolute bottom-0 right-[-6%] h-[120%] object-contain drop-shadow-2xl"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[var(--primary)] via-[var(--primary)]/75 to-transparent" />
+        <div className="relative z-10 flex h-full flex-col justify-center px-5 py-4 text-white">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/75">
+            Espace médecin & administration
+          </p>
+          <h1 className="mt-1 max-w-[16rem] font-display text-2xl font-extrabold leading-tight">
+            Connexion sécurisée
+          </h1>
+        </div>
+      </div>
 
-        {/* Form — centered */}
-        <div className="mx-auto w-full max-w-[340px]">
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
-            <h1 className="text-2xl font-extrabold tracking-tight text-gray-900">
-              Bon retour !
+      <div className="flex flex-col px-5 py-6 sm:px-10 lg:min-h-screen">
+        <Link to={ROUTES.HOME} className="flex items-center gap-2">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--primary)] text-white">
+            <HeartPulse className="h-5 w-5" />
+          </span>
+          <span className="text-lg font-bold text-gray-900">
+            MedIA <span className="text-[var(--primary)]">Care</span>
+          </span>
+        </Link>
+
+        <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-10">
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+            <p className="hidden text-xs font-semibold uppercase tracking-[0.16em] text-[var(--primary)] lg:block">
+              Espace médecin & administration
+            </p>
+            <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-gray-900">
+              Connexion
             </h1>
-            <p className="mt-1 text-[13px] text-gray-500">
-              Simplifiez votre pratique avec <strong className="text-gray-700">MedIA Care</strong>.
+            <p className="mt-2 text-sm text-gray-500">
+              Saisissez vos identifiants. Votre rôle en base oriente automatiquement
+              vers le bon tableau de bord.
             </p>
           </motion.div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="mt-5 space-y-3">
-            <div className="grid grid-cols-2 rounded-xl border border-gray-200 bg-gray-50 p-1">
-              <button
-                type="button"
-                onClick={() => setLoginRole('doctor')}
-                className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
-                  loginRole === 'doctor' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'
-                }`}
-              >
-                Médecin
-              </button>
-              <button
-                type="button"
-                onClick={() => setLoginRole('admin')}
-                className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
-                  loginRole === 'admin' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'
-                }`}
-              >
-                Administration
-              </button>
-            </div>
+          <form onSubmit={handleSubmit(onSubmit)} className="login-stagger mt-8 space-y-5" noValidate>
+            <AuthField
+              id="email"
+              type="email"
+              label="Adresse e-mail"
+              autoComplete="email"
+              inputMode="email"
+              placeholder="prenom.nom@media-care.cg"
+              icon={<Mail />}
+              error={errors.email?.message}
+              {...register('email')}
+            />
 
-            {/* Email */}
-            <div>
-              <Label htmlFor="email" className="text-xs font-medium text-gray-600">Email</Label>
-              <div className="relative mt-1">
-                <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="docteur@media-care.com"
-                  className="h-10 rounded-xl border-gray-200 bg-white pl-10 text-sm focus:border-gray-900 focus:ring-1 focus:ring-gray-900/10"
-                  {...register('email')}
-                />
-              </div>
-              {errors.email && <p className="mt-0.5 text-xs text-red-500">{errors.email.message}</p>}
-            </div>
-
-            {/* Password */}
-            <div>
-              <Label htmlFor="password" className="text-xs font-medium text-gray-600">Mot de passe</Label>
-              <div className="relative mt-1">
-                <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                <Input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="••••••••"
-                  className="h-10 rounded-xl border-gray-200 bg-white pl-10 pr-10 text-sm focus:border-gray-900 focus:ring-1 focus:ring-gray-900/10"
-                  {...register('password')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              {errors.password && <p className="mt-0.5 text-xs text-red-500">{errors.password.message}</p>}
-            </div>
-
-            {/* Forgot */}
-            <div className="flex justify-end pt-0.5">
-              <Link to={ROUTES.FORGOT_PASSWORD} className="text-xs font-semibold text-gray-900 hover:underline">
-                Mot de passe oublié ?
-              </Link>
-            </div>
+            <AuthField
+              id="password"
+              type="password"
+              label="Mot de passe"
+              autoComplete="current-password"
+              placeholder="Votre mot de passe"
+              icon={<Lock />}
+              error={errors.password?.message}
+              labelAction={
+                <Link to={ROUTES.FORGOT_PASSWORD} className="text-sm font-semibold text-[var(--primary)] hover:underline">
+                  Mot de passe oublié ?
+                </Link>
+              }
+              {...register('password')}
+            />
 
             {error && (
-              <div className="rounded-lg bg-red-50 p-2 text-xs text-red-600">{error}</div>
+              <div role="alert" className="flex gap-3 rounded-[10px] border border-[#FECDCA] bg-[#FEF3F2] px-3.5 py-3 text-sm text-[#B42318]">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <div>
+                  {error}
+                  {wrongSurfaceUrl && (
+                    <a href={wrongSurfaceUrl} className="mt-1.5 block font-semibold text-[#B42318] underline underline-offset-2">
+                      Ouvrir l’espace établissement
+                    </a>
+                  )}
+                </div>
+              </div>
             )}
 
-            {/* Submit */}
             <Button
               type="submit"
               disabled={isLoading}
-              className="h-10 w-full gap-2 rounded-xl bg-gray-900 text-sm font-bold text-white hover:bg-gray-800"
+              className="h-12 w-full gap-2 rounded-[10px] bg-[var(--primary)] text-[15px] font-semibold text-white shadow-[0_1px_2px_rgba(16,24,40,0.05)] transition-colors hover:bg-[var(--primary-dark)] focus-visible:shadow-[0_0_0_4px_rgb(var(--primary-rgb)/0.25)] focus-visible:outline-none focus-visible:ring-0"
             >
               {isLoading ? (
                 <>
-                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  Connexion...
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Connexion…
                 </>
               ) : (
                 <>
-                  Se connecter
+                  Accéder à mon espace
                   <ArrowRight className="h-4 w-4" />
                 </>
               )}
             </Button>
-
-            {/* Divider */}
-            <div className="relative py-0.5">
-              <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-100" /></div>
-              <div className="relative flex justify-center"><span className="bg-white px-3 text-[11px] text-gray-400">ou continuer avec</span></div>
-            </div>
-
-            {/* Social buttons */}
-            <div className="flex justify-center gap-3">
-              {[
-                <svg key="g" viewBox="0 0 24 24" className="h-4 w-4"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>,
-                <svg key="a" viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor"><path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.32 2.32-2.12 4.45-3.74 4.25z"/></svg>,
-                <svg key="f" viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>,
-              ].map((icon, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-900 text-white transition-transform hover:scale-105"
-                >
-                  {icon}
-                </button>
-              ))}
-            </div>
-
-            {/* Register */}
-            <p className="text-center text-xs text-gray-500">
-              Pas encore membre ?{' '}
-              <Link to={ROUTES.REGISTER} className="font-semibold text-primary-600 hover:underline">
-                Créer un compte
-              </Link>
-            </p>
           </form>
+
+          <p className="mt-8 text-center text-sm text-gray-500">
+            Médecin spécialiste ?{' '}
+            <Link to={ROUTES.REGISTER} className="font-semibold text-[var(--primary)] hover:underline">
+              Créer un compte
+            </Link>
+          </p>
         </div>
 
-        {/* Bottom bar */}
-        <div className="flex items-center justify-between text-[10px] text-gray-400">
-          <div className="flex items-center gap-1">
-            <Shield className="h-3 w-3" />
-            <span>SSL 256-bit</span>
-          </div>
-          <span>Connectez-vous selon votre rôle</span>
-        </div>
+        <p className="flex items-center justify-center gap-1.5 text-[11px] text-gray-400">
+          <Shield className="h-3 w-3" /> Connexion sécurisée — MedIA Care
+        </p>
       </div>
 
-      {/* ══════════ Right — Image card ══════════ */}
-      <div className="hidden flex-1 items-center justify-center p-5 lg:flex">
+      <div className="relative hidden overflow-hidden bg-[var(--primary-deep)] lg:block">
+        <div className="absolute inset-0 bg-gradient-to-br from-[var(--primary)] via-[var(--primary-dark)] to-[#081a3d]" />
+        {/* Halos lumineux en mouvement lent */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.97 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.5, delay: 0.15 }}
-          className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-[28px] bg-gradient-to-br from-emerald-50 via-teal-50/80 to-cyan-50/60"
-        >
-          {/* Decorative curves */}
-          <svg className="pointer-events-none absolute right-6 top-6 opacity-15" width="90" height="70" viewBox="0 0 100 80" fill="none">
-            <path d="M10 10 C30 10, 30 40, 50 40 S70 70, 90 70" stroke="#059669" strokeWidth="2" fill="none" />
-            <path d="M20 5 C40 5, 40 35, 60 35 S80 65, 100 65" stroke="#059669" strokeWidth="1.5" fill="none" />
-          </svg>
+          aria-hidden="true"
+          className="absolute -left-24 top-10 h-80 w-80 rounded-full bg-[#60A5FA]/30 blur-3xl"
+          animate={{ x: [0, 40, 0], y: [0, 30, 0] }}
+          transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
+        />
+        <motion.div
+          aria-hidden="true"
+          className="absolute -right-20 bottom-24 h-96 w-96 rounded-full bg-[#A78BFA]/20 blur-3xl"
+          animate={{ x: [0, -30, 0], y: [0, -40, 0] }}
+          transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
+        />
+        <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:22px_22px]" />
 
-          {/* Image carousel — centered vertically & horizontally */}
-          <div className="relative z-10 flex flex-1 items-center justify-center">
-            <AnimatePresence mode="wait">
-              <motion.img
-                key={currentImg}
-                src={images[currentImg]}
-                alt="Médecin MedIA Care"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                transition={{ duration: 0.6 }}
-                className="max-h-[60vh] w-auto max-w-[90%] object-contain drop-shadow-2xl"
-                style={{ margin: '0 auto' }}
-              />
-            </AnimatePresence>
-          </div>
+        <motion.img
+          src="/images/medecin7.png"
+          alt=""
+          initial={{ opacity: 0, x: 60 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
+          className="anim-float absolute bottom-0 right-0 h-[86%] max-w-[68%] object-contain object-bottom drop-shadow-[0_30px_60px_rgba(0,0,0,0.35)]"
+        />
 
-          {/* Floating cards */}
-          <motion.div
-            initial={{ opacity: 0, x: -16 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.5, duration: 0.5 }}
-            className="absolute left-5 top-[20%] z-20 flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 shadow-lg shadow-gray-200/50"
-          >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-50">
-              <Heart className="h-3.5 w-3.5 fill-red-500 text-red-500" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-gray-900">Santé</p>
-              <p className="text-[10px] text-gray-500">Suivi 24/7</p>
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, x: 16 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.7, duration: 0.5 }}
-            className="absolute right-5 top-[32%] z-20 flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 shadow-lg shadow-gray-200/50"
-          >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50">
-              <Activity className="h-3.5 w-3.5 text-emerald-600" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-gray-900">Consultations</p>
-              <div className="mt-0.5 flex items-center gap-1">
-                <div className="h-1.5 w-16 overflow-hidden rounded-full bg-gray-100">
-                  <div className="h-full w-[84%] rounded-full bg-emerald-500" />
-                </div>
-                <span className="text-[9px] font-semibold text-emerald-600">84%</span>
+        {/* Badges flottants (verre dépoli) */}
+        {[
+          { icon: Sparkles, title: 'Résumé IA prêt', text: 'Triage 2/5 · cardiologie', className: 'left-[8%] top-[36%]', delay: 0.6, float: 'anim-float' },
+          { icon: Video, title: 'Visio HD chiffrée', text: 'Salle prête en 1 clic', className: 'right-[30%] top-[22%]', delay: 0.8, float: 'anim-float-delayed' },
+          { icon: BellRing, title: 'Nouvelle demande', text: 'CHU de Dolisie · il y a 2 min', className: 'left-[14%] top-[58%]', delay: 1, float: 'anim-float-delayed' },
+        ].map((badge) => {
+          const Icon = badge.icon;
+          return (
+            <motion.div
+              key={badge.title}
+              initial={{ opacity: 0, y: 20, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ delay: badge.delay, type: 'spring', stiffness: 200, damping: 18 }}
+              className={`absolute z-10 ${badge.className}`}
+            >
+              <div className={`${badge.float} flex items-center gap-3 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-white shadow-2xl backdrop-blur-md`}>
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/20">
+                  <Icon className="h-4 w-4" />
+                </span>
+                <span>
+                  <span className="block text-sm font-semibold">{badge.title}</span>
+                  <span className="block text-xs text-white/70">{badge.text}</span>
+                </span>
               </div>
-            </div>
-          </motion.div>
+            </motion.div>
+          );
+        })}
 
-          {/* Pagination dots */}
-          <div className="relative z-10 mb-4 flex items-center justify-center gap-1.5">
-            {images.map((_, i) => (
-              <div
-                key={i}
-                className={`rounded-full transition-all duration-300 ${
-                  i === currentImg
-                    ? 'h-2 w-5 bg-gray-900'
-                    : 'h-2 w-2 bg-gray-300'
-                }`}
-              />
-            ))}
+        <div className="relative z-10 flex h-full flex-col justify-between p-12 text-white">
+          <motion.p
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+            className="inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white/85 backdrop-blur"
+          >
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300" />
+            Espace des spécialistes et de l’administration
+          </motion.p>
+          <div className="max-w-md">
+            <motion.h2
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.45, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+              className="font-display text-4xl font-extrabold leading-tight xl:text-[44px]"
+            >
+              Vos demandes hospitalières, prêtes avant la visio.
+            </motion.h2>
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.7 }}
+              className="mt-4 max-w-sm text-sm text-white/75"
+            >
+              Résumé IA, priorités cliniques, ordonnances et téléconsultation — un seul espace médecin.
+            </motion.p>
           </div>
-
-          {/* Tagline */}
-          <div className="relative z-10 pb-6 text-center">
-            <p className="text-base font-bold text-gray-900">
-              La télémédecine au Congo
-            </p>
-            <p className="text-xs text-gray-500">
-              avec <strong className="text-gray-700">MedIA Care</strong>
-            </p>
-          </div>
-        </motion.div>
+        </div>
       </div>
     </div>
   );

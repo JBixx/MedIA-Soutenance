@@ -25,8 +25,11 @@ def list_doctors(
     city: Optional[str] = None,
     search: Optional[str] = None,
     status_filter: Optional[str] = None,
+    public_only: bool = False,
 ) -> tuple[List[Doctor], int]:
     query = db.query(Doctor).filter(Doctor.is_active == True)
+    if public_only:
+        query = query.filter(Doctor.account_role != "hospital")
 
     if specialty:
         query = query.filter(Doctor.specialty.ilike(f"%{specialty}%"))

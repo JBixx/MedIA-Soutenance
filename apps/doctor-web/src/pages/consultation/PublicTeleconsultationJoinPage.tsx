@@ -1,18 +1,45 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { VideoInterface } from './components/VideoInterface';
 import { Button } from '@/components/ui/button';
+import { RouteFallback } from '@/components/common/RouteFallback';
+import { useAuthStore } from '@/store/authStore';
+import { ROUTES } from '@/constants/routes';
 
+const ROOM_ID_RE = /^room-[A-Za-z0-9-]{4,64}$/;
+
+/** Identifiant d'invité stable pour l'onglet : une reconnexion garde la même place. */
+function guestIdFor(roomId: string) {
+  const key = `meet-guest-${roomId}`;
+  try {
+    const existing = sessionStorage.getItem(key);
+    if (existing) return existing;
+    const created = `guest-${crypto.randomUUID()}`;
+    sessionStorage.setItem(key, created);
+    return created;
+  } catch {
+    return `guest-${crypto.randomUUID()}`;
+  }
+}
+
+/**
+ * Page ouverte via un lien d'invitation. Un compte connecté (spécialiste ou établissement)
+ * entre directement en hôte ; toute autre personne passe par la salle d'attente.
+ */
 export function PublicTeleconsultationJoinPage() {
   const navigate = useNavigate();
-  const { roomId } = useParams<{ roomId: string }>();
-  const [name, setName] = useState('');
-  const [joined, setJoined] = useState(false);
-  const participantId = useMemo(() => `patient-${crypto.randomUUID()}`, []);
+  const { roomId = '' } = useParams<{ roomId: string }>();
+  const { user, isAuthenticated, checkAuth, isLoading } = useAuthStore();
+  const isStaff = isAuthenticated && (user?.role === 'hospital' || user?.role === 'doctor');
+  const guestId = useMemo(() => guestIdFor(roomId), [roomId]);
 
-  if (!roomId) {
+  useEffect(() => {
+    void checkAuth();
+  }, [checkAuth]);
+
+  if (!ROOM_ID_RE.test(roomId)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f5f7fb]">
+      <div className="flex min-h-screen items-center justify-center bg-[var(--bg-main)] px-4">
         <div className="preclinic-card p-6 text-center">
           <p className="text-sm text-[var(--text-secondary)]">Lien de consultation invalide.</p>
           <Button className="mt-4" onClick={() => navigate('/')}>Retour</Button>
@@ -21,40 +48,23 @@ export function PublicTeleconsultationJoinPage() {
     );
   }
 
-  if (!joined) {
-    const submit = (e: FormEvent) => {
-      e.preventDefault();
-      if (!name.trim()) return;
-      setJoined(true);
-    };
-
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f5f7fb] px-4">
-        <form onSubmit={submit} className="preclinic-card w-full max-w-md space-y-4 p-6">
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">Rejoindre la téléconsultation</h1>
-          <p className="text-sm text-[var(--text-secondary)]">Salle: {roomId}</p>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Votre nom complet"
-            className="h-11 w-full rounded-xl border border-[var(--border)] px-3 text-sm outline-none"
-          />
-          <Button type="submit" className="h-11 w-full bg-[var(--primary)] hover:bg-[var(--primary-dark)]">
-            Rejoindre maintenant
-          </Button>
-        </form>
-      </div>
-    );
+  if (isLoading) {
+    return <RouteFallback className="min-h-screen" />;
   }
 
+  const leaveTarget = user?.role === 'hospital' ? ROUTES.HOSPITAL_REQUESTS : user?.role === 'doctor' ? ROUTES.REQUESTS : '/';
+
   return (
-    <div className="h-screen bg-[#111827] p-3">
+    <div className="h-[100dvh]">
       <VideoInterface
+        key={isStaff ? `staff-${user?.id}` : guestId}
         roomId={roomId}
-        participantId={participantId}
-        participantName={name}
-        participantRole="patient"
-        onLeave={() => navigate('/')}
+        participantId={isStaff && user ? user.id : guestId}
+        participantName={isStaff && user ? `${user.firstName} ${user.lastName}`.trim() : ''}
+        participantRole={isStaff && user ? (user.role === 'hospital' ? 'hospital' : 'doctor') : 'patient'}
+        meetingTitle="Téléconsultation MedIA Care"
+        guest={!isStaff}
+        onLeave={() => navigate(leaveTarget)}
       />
     </div>
   );

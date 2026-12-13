@@ -36,6 +36,35 @@ from app.modules.admin.service import (
 router = APIRouter(prefix="/admin", tags=["Administration"])
 
 
+def _item(doctor) -> DoctorApprovalItem:
+    return DoctorApprovalItem(
+        id=doctor.id,
+        email=doctor.email,
+        first_name=doctor.first_name,
+        last_name=doctor.last_name,
+        phone=doctor.phone,
+        city=doctor.city,
+        specialty=doctor.specialty,
+        hospital=doctor.hospital,
+        status=doctor.status,
+        has_cv=bool(doctor.cv_path),
+        has_diploma=bool(doctor.diploma_path),
+        has_license_doc=bool(doctor.license_doc_path),
+        cv_url=to_upload_url(doctor.cv_path),
+        motivation_letter_url=to_upload_url(doctor.motivation_letter_path),
+        diploma_url=to_upload_url(doctor.diploma_path),
+        license_doc_url=to_upload_url(doctor.license_doc_path),
+        is_active=doctor.is_active,
+        created_at=doctor.created_at,
+        contract_status=doctor.contract_status or "approved",
+        contract_submitted_at=doctor.contract_submitted_at,
+        contract_reviewed_at=doctor.contract_reviewed_at,
+        contract_note=doctor.contract_note,
+        approval_email_sent=getattr(doctor, "approval_email_sent", None),
+        temporary_password=getattr(doctor, "temporary_password", None),
+    )
+
+
 @router.get("/dashboard/stats", response_model=AdminPlatformStats)
 def admin_dashboard_stats(
     current_admin: Admin = Depends(get_current_admin),
@@ -79,26 +108,7 @@ def admin_list_doctors(
     _ = current_admin
     doctors = list_doctor_candidates(db, status_filter)
     return [
-        DoctorApprovalItem(
-            id=d.id,
-            email=d.email,
-            first_name=d.first_name,
-            last_name=d.last_name,
-            phone=d.phone,
-            city=d.city,
-            specialty=d.specialty,
-            hospital=d.hospital,
-            status=d.status,
-            has_cv=bool(d.cv_path),
-            has_diploma=bool(d.diploma_path),
-            has_license_doc=bool(d.license_doc_path),
-            cv_url=to_upload_url(d.cv_path),
-            motivation_letter_url=to_upload_url(d.motivation_letter_path),
-            diploma_url=to_upload_url(d.diploma_path),
-            license_doc_url=to_upload_url(d.license_doc_path),
-            is_active=d.is_active,
-            created_at=d.created_at,
-        )
+        _item(d)
         for d in doctors
     ]
 
@@ -121,26 +131,7 @@ def admin_list_doctor_accounts(
         search=search,
     )
     return [
-        DoctorApprovalItem(
-            id=d.id,
-            email=d.email,
-            first_name=d.first_name,
-            last_name=d.last_name,
-            phone=d.phone,
-            city=d.city,
-            specialty=d.specialty,
-            hospital=d.hospital,
-            status=d.status,
-            has_cv=bool(d.cv_path),
-            has_diploma=bool(d.diploma_path),
-            has_license_doc=bool(d.license_doc_path),
-            cv_url=to_upload_url(d.cv_path),
-            motivation_letter_url=to_upload_url(d.motivation_letter_path),
-            diploma_url=to_upload_url(d.diploma_path),
-            license_doc_url=to_upload_url(d.license_doc_path),
-            is_active=d.is_active,
-            created_at=d.created_at,
-        )
+        _item(d)
         for d in doctors
     ]
 
@@ -153,26 +144,7 @@ def admin_get_doctor(
 ):
     _ = current_admin
     doctor = get_doctor_or_404(db, doctor_id)
-    return DoctorApprovalItem(
-        id=doctor.id,
-        email=doctor.email,
-        first_name=doctor.first_name,
-        last_name=doctor.last_name,
-        phone=doctor.phone,
-        city=doctor.city,
-        specialty=doctor.specialty,
-        hospital=doctor.hospital,
-        status=doctor.status,
-        has_cv=bool(doctor.cv_path),
-        has_diploma=bool(doctor.diploma_path),
-        has_license_doc=bool(doctor.license_doc_path),
-        cv_url=to_upload_url(doctor.cv_path),
-        motivation_letter_url=to_upload_url(doctor.motivation_letter_path),
-        diploma_url=to_upload_url(doctor.diploma_path),
-        license_doc_url=to_upload_url(doctor.license_doc_path),
-        is_active=doctor.is_active,
-        created_at=doctor.created_at,
-    )
+    return _item(doctor)
 
 
 @router.patch("/doctors/{doctor_id}/status", response_model=DoctorApprovalItem)
@@ -184,26 +156,7 @@ def admin_update_doctor_status(
 ):
     _ = current_admin
     doctor = update_doctor_status(db, doctor_id, payload.status)
-    return DoctorApprovalItem(
-        id=doctor.id,
-        email=doctor.email,
-        first_name=doctor.first_name,
-        last_name=doctor.last_name,
-        phone=doctor.phone,
-        city=doctor.city,
-        specialty=doctor.specialty,
-        hospital=doctor.hospital,
-        status=doctor.status,
-        has_cv=bool(doctor.cv_path),
-        has_diploma=bool(doctor.diploma_path),
-        has_license_doc=bool(doctor.license_doc_path),
-        cv_url=to_upload_url(doctor.cv_path),
-        motivation_letter_url=to_upload_url(doctor.motivation_letter_path),
-        diploma_url=to_upload_url(doctor.diploma_path),
-        license_doc_url=to_upload_url(doctor.license_doc_path),
-        is_active=doctor.is_active,
-        created_at=doctor.created_at,
-    )
+    return _item(doctor)
 
 
 @router.patch("/doctors/{doctor_id}", response_model=DoctorApprovalItem)
@@ -215,26 +168,7 @@ def admin_update_doctor_account(
 ):
     _ = current_admin
     doctor = update_doctor_account(db, doctor_id, payload)
-    return DoctorApprovalItem(
-        id=doctor.id,
-        email=doctor.email,
-        first_name=doctor.first_name,
-        last_name=doctor.last_name,
-        phone=doctor.phone,
-        city=doctor.city,
-        specialty=doctor.specialty,
-        hospital=doctor.hospital,
-        status=doctor.status,
-        has_cv=bool(doctor.cv_path),
-        has_diploma=bool(doctor.diploma_path),
-        has_license_doc=bool(doctor.license_doc_path),
-        cv_url=to_upload_url(doctor.cv_path),
-        motivation_letter_url=to_upload_url(doctor.motivation_letter_path),
-        diploma_url=to_upload_url(doctor.diploma_path),
-        license_doc_url=to_upload_url(doctor.license_doc_path),
-        is_active=doctor.is_active,
-        created_at=doctor.created_at,
-    )
+    return _item(doctor)
 
 
 @router.delete("/doctors/{doctor_id}", status_code=204)

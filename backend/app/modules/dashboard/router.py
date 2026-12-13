@@ -15,6 +15,7 @@ from app.modules.dashboard.schemas import (
     RecentPatient,
     RecentConsultation,
     UpcomingAppointment,
+    DoctorPaymentsOverview,
 )
 from app.modules.dashboard.service import (
     get_dashboard_stats,
@@ -25,6 +26,7 @@ from app.modules.dashboard.service import (
     get_recent_consultations,
     get_upcoming_appointments,
     get_dashboard_overview,
+    get_doctor_payments,
 )
 
 router = APIRouter(prefix="/dashboard", tags=["Tableau de bord"])
@@ -83,3 +85,11 @@ def dashboard_overview(
 ):
     """Single endpoint returning all dashboard data for the web dashboard."""
     return get_dashboard_overview(db, current_user.id)
+
+
+@router.get("/payments", response_model=DoctorPaymentsOverview)
+def dashboard_payments(
+    current_user: Doctor = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return get_doctor_payments(db, current_user.id)

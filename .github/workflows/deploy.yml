@@ -1,0 +1,91 @@
+name: CD
+
+# Déploiement continu : à chaque push sur master, la CI complète doit réussir,
+# puis le backend est redéployé sur Render et le frontend sur Vercel, et la production est contrôlée.
+#
+# Secrets requis (Settings → Secrets and variables → Actions) :
+#   RENDER_DEPLOY_HOOK_URL  URL du « Deploy Hook » du service Render
+#   VERCEL_TOKEN            jeton Vercel (Account Settings → Tokens)
+#   VERCEL_ORG_ID           identifiant de l'équipe / du compte Vercel
+#   VERCEL_PROJECT_ID       identifiant du projet Vercel
+#   SMOKE_EMAIL / SMOKE_PASSWORD  (facultatif) compte établissement pour tester la pré-analyse IA
+# Variables (onglet Variables) :
+#   BACKEND_URL             ex. https://media-care-backend.onrender.com
+#   FRONTEND_URL            ex. https://media-care.vercel.app
+
+on:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  backend:
+    name: Déploiement backend (Render)
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Déclenchement du déploiement Render
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "::warning::RENDER_DEPLOY_HOOK_URL absent : déploiement backend ignoré"; exit 0; fi
+          curl -fsS -X POST "$HOOK"
+      - name: Attente de la nouvelle version (santé)
+        if: vars.BACKEND_URL != ''
+        run: |
+          # Render remplace l'instance après le build (2 à 5 min) ; on attend qu'elle réponde.
+          sleep 60
+          for i in $(seq 1 40); do
+            if curl -fs -m 30 "${{ vars.BACKEND_URL }}/health"; then echo; exit 0; fi
+            sleep 15
+          done
+          echo "::error::le backend ne répond pas"; exit 1
+
+  frontend:
+    name: Déploiement frontend (Vercel)
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: apps/doctor-web
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Déploiement Vercel (production)
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then echo "::warning::VERCEL_TOKEN absent : déploiement frontend ignoré"; exit 0; fi
+          npm i -g vercel@latest
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
+  smoke:
+    name: Tests de fumée en production
+    needs: [backend, frontend]
+    if: vars.BACKEND_URL != '' && vars.FRONTEND_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Contrôles bout en bout
+        env:
+          SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+        run: bash scripts/smoke-test.sh "${{ vars.BACKEND_URL }}" "${{ vars.FRONTEND_URL }}"

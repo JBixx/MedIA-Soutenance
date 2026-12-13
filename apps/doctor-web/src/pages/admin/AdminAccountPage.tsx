@@ -121,8 +121,6 @@ export function AdminAccountPage() {
       <HeroBanner
         title="Gestion de mon compte admin"
         subtitle="Mettez à jour vos informations personnelles et votre mot de passe."
-        imageSrc="/images/docteur1.png"
-        imageAlt="Illustration compte admin"
       />
 
       <section className="preclinic-card p-6">
@@ -132,7 +130,7 @@ export function AdminAccountPage() {
             <p className="mt-1 text-sm text-[var(--text-secondary)]">Mise a jour securisee des informations administrateur.</p>
           </div>
           {profile && (
-            <div className="rounded-xl border border-[var(--border)] bg-[#FBFCFD] px-3 py-2 text-right">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-right">
               <p className="text-xs text-[var(--text-secondary)]">Statut</p>
               <p className="text-sm font-semibold text-[var(--text-primary)]">{profile.is_active ? 'Actif' : 'Inactif'}</p>
             </div>
@@ -143,33 +141,33 @@ export function AdminAccountPage() {
             <div className="grid gap-4 md:grid-cols-2">
               <div>
                 <Label htmlFor="first_name" className="text-[var(--text-secondary)]">Prénom</Label>
-                <Input id="first_name" {...register('first_name')} className="mt-1 h-11 rounded-xl border-[var(--border)] bg-[#FBFCFD]" />
+                <Input id="first_name" {...register('first_name')} className="mt-1 h-11 rounded-xl border-[var(--border)] bg-[var(--surface-muted)]" />
                 {errors.first_name && <p className="mt-1 text-xs text-red-500">{errors.first_name.message}</p>}
               </div>
               <div>
                 <Label htmlFor="last_name" className="text-[var(--text-secondary)]">Nom</Label>
-                <Input id="last_name" {...register('last_name')} className="mt-1 h-11 rounded-xl border-[var(--border)] bg-[#FBFCFD]" />
+                <Input id="last_name" {...register('last_name')} className="mt-1 h-11 rounded-xl border-[var(--border)] bg-[var(--surface-muted)]" />
                 {errors.last_name && <p className="mt-1 text-xs text-red-500">{errors.last_name.message}</p>}
               </div>
             </div>
 
             <div>
               <Label htmlFor="email" className="text-[var(--text-secondary)]">Email administrateur</Label>
-              <Input id="email" type="email" {...register('email')} className="mt-1 h-11 rounded-xl border-[var(--border)] bg-[#FBFCFD]" />
+              <Input id="email" type="email" {...register('email')} className="mt-1 h-11 rounded-xl border-[var(--border)] bg-[var(--surface-muted)]" />
               {errors.email && <p className="mt-1 text-xs text-red-500">{errors.email.message}</p>}
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
               <div>
                 <Label htmlFor="current_password" className="text-[var(--text-secondary)]">Mot de passe actuel</Label>
-                <Input id="current_password" type="password" {...register('current_password')} className="mt-1 h-11 rounded-xl border-[var(--border)] bg-[#FBFCFD]" />
+                <Input id="current_password" type="password" {...register('current_password')} className="mt-1 h-11 rounded-xl border-[var(--border)] bg-[var(--surface-muted)]" />
                 {errors.current_password && (
                   <p className="mt-1 text-xs text-red-500">{errors.current_password.message}</p>
                 )}
               </div>
               <div>
                 <Label htmlFor="new_password" className="text-[var(--text-secondary)]">Nouveau mot de passe</Label>
-                <Input id="new_password" type="password" {...register('new_password')} className="mt-1 h-11 rounded-xl border-[var(--border)] bg-[#FBFCFD]" />
+                <Input id="new_password" type="password" {...register('new_password')} className="mt-1 h-11 rounded-xl border-[var(--border)] bg-[var(--surface-muted)]" />
                 {errors.new_password && <p className="mt-1 text-xs text-red-500">{errors.new_password.message}</p>}
               </div>
             </div>

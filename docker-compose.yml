@@ -28,7 +28,8 @@ services:
     container_name: media-care-backend
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://postgres:orcl@db:5432/media_care
+      # Keep DB credentials aligned with the `db` service (override via POSTGRES_* / DATABASE_URL in `.env`)
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-media_care}}
       SECRET_KEY: ${SECRET_KEY:-dev-secret-key}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
@@ -47,18 +48,6 @@ services:
     restart: unless-stopped
     ports:
       - "3000:3000"
-    depends_on:
-      - backend
-
-  # ── Frontend Emergency Web ──
-  emergency-web:
-    build:
-      context: ./apps/emergency-web
-      dockerfile: Dockerfile
-    container_name: media-care-emergency-web
-    restart: unless-stopped
-    ports:
-      - "3001:3001"
     depends_on:
       - backend
 

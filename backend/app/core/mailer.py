@@ -44,9 +44,32 @@ def send_email(
             if settings.SMTP_USE_TLS and not settings.SMTP_USE_SSL:
                 server.starttls()
             if settings.SMTP_USERNAME:
-                server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+                _login(server)
             server.send_message(message)
         return True
+    except smtplib.SMTPAuthenticationError as exc:
+        logger.error(
+            "SMTP authentication refused by %s (%s %s). Check SMTP_USERNAME/SMTP_PASSWORD "
+            "(Gmail: regenerate an app password, 2-step verification required).",
+            settings.SMTP_HOST,
+            exc.smtp_code,
+            exc.smtp_error.decode(errors="replace").splitlines()[0],
+        )
+        return False
     except Exception:
         logger.exception("Email delivery failed for %s", to_email)
         return False
+
+
+def _login(server: smtplib.SMTP) -> None:
+    """
+    Authenticate, preferring AUTH PLAIN.
+    smtplib.login() silently falls back to AUTH LOGIN after a 535; Gmail then drops the
+    connection and the real cause is masked as "Connection unexpectedly closed".
+    """
+    server.ehlo_or_helo_if_needed()
+    if "PLAIN" in server.esmtp_features.get("auth", "").upper().split():
+        server.user, server.password = settings.SMTP_USERNAME, settings.SMTP_PASSWORD
+        server.auth("PLAIN", server.auth_plain)
+    else:
+        server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)

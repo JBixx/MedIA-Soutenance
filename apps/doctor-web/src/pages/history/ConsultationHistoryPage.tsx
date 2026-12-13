@@ -1,5 +1,6 @@
-import { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
+import { format } from 'date-fns';
 import {
   Search,
   Calendar,
@@ -10,7 +11,6 @@ import {
   RefreshCw,
   AlertCircle,
   Stethoscope,
-  TrendingUp,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -27,29 +27,36 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { KPICard } from '@/components/ui/KPICard';
 import { ConsultationDetailModal } from './components/ConsultationDetailModal';
-import { mockPastConsultations } from '@/mocks/consultations.mock';
+import { fetchAppointments, fetchConsultations } from '@/services/api/consultations';
 import { Consultation } from '@/types';
 import { cn } from '@/lib/utils';
 
 const ROWS_PER_PAGE = 8;
 
 const typeConfig: Record<string, { icon: typeof Video; label: string; color: string; bg: string }> = {
-  general: { icon: Video, label: 'Vidéo', color: 'text-blue-700', bg: 'bg-blue-50' },
-  followup: { icon: RefreshCw, label: 'Suivi', color: 'text-emerald-700', bg: 'bg-emerald-50' },
-  urgent: { icon: AlertCircle, label: 'Urgence', color: 'text-red-700', bg: 'bg-red-50' },
-  specialist: { icon: Stethoscope, label: 'Spécialiste', color: 'text-purple-700', bg: 'bg-purple-50' },
+  general: { icon: Video, label: 'Vidéo', color: 'text-[var(--primary)]', bg: 'bg-[var(--primary-light)]' },
+  followup: { icon: RefreshCw, label: 'Suivi', color: 'text-[#7D6BFF]', bg: 'bg-[#F0EBFF]' },
+  urgent: { icon: AlertCircle, label: 'Urgence', color: 'text-[#E05573]', bg: 'bg-[#FFEAF0]' },
+  specialist: { icon: Stethoscope, label: 'Spécialiste', color: 'text-[#D5A620]', bg: 'bg-[#FFF6DC]' },
 };
 
 const statusConfig: Record<string, { label: string; color: string; bg: string; icon: typeof CheckCircle2 }> = {
-  completed: { label: 'Complétée', color: 'text-emerald-700', bg: 'bg-emerald-50', icon: CheckCircle2 },
-  cancelled: { label: 'Annulée', color: 'text-red-700', bg: 'bg-red-50', icon: XCircle },
-  scheduled: { label: 'Planifiée', color: 'text-gray-600', bg: 'bg-gray-50', icon: Calendar },
-  confirmed: { label: 'Confirmée', color: 'text-blue-700', bg: 'bg-blue-50', icon: CheckCircle2 },
-  in_progress: { label: 'En cours', color: 'text-amber-700', bg: 'bg-amber-50', icon: Clock },
+  completed: { label: 'Complétée', color: 'text-[var(--primary)]', bg: 'bg-[var(--primary-light)]', icon: CheckCircle2 },
+  cancelled: { label: 'Annulée', color: 'text-[#E05573]', bg: 'bg-[#FFEAF0]', icon: XCircle },
+  scheduled: { label: 'Planifiée', color: 'text-[var(--text-secondary)]', bg: 'bg-[var(--surface-muted)]', icon: Calendar },
+  confirmed: { label: 'Confirmée', color: 'text-[var(--primary)]', bg: 'bg-[var(--primary-light)]', icon: CheckCircle2 },
+  in_progress: { label: 'En cours', color: 'text-[#D5A620]', bg: 'bg-[#FFF6DC]', icon: Clock },
 };
+
+function mapType(type: string): Consultation['type'] {
+  if (type === 'followup') return 'followup';
+  if (type === 'emergency' || type === 'urgent') return 'urgent';
+  if (type === 'specialist') return 'specialist';
+  return 'general';
+}
 
 export function ConsultationHistoryPage() {
   const [dateFrom, setDateFrom] = useState('');
@@ -58,25 +65,78 @@ export function ConsultationHistoryPage() {
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [page, setPage] = useState(1);
+  const [rows, setRows] = useState<Consultation[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedConsultation, setSelectedConsultation] = useState<Consultation | null>(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
 
-  const filteredConsultations = useMemo(() => {
-    let result = [...mockPastConsultations];
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      setLoading(true);
+      try {
+        const [consults, appointments] = await Promise.all([
+          fetchConsultations({ per_page: 100, date_from: dateFrom || undefined, date_to: dateTo || undefined }),
+          fetchAppointments(dateFrom || undefined, dateTo || undefined),
+        ]);
+        const mappedConsults: Consultation[] = consults.consultations.map((c) => ({
+          id: c.id,
+          patientId: c.patient_id,
+          patientName: 'Patient',
+          patientAvatar: '',
+          doctorId: c.doctor_id,
+          date: format(new Date(c.date), 'yyyy-MM-dd'),
+          time: format(new Date(c.date), 'HH:mm'),
+          duration: c.duration || 30,
+          type: mapType(c.type),
+          status: (c.status as Consultation['status']) || 'completed',
+          notes: c.notes || '',
+          prescriptions: [],
+          aiSummary: c.ai_summary ?? null,
+        }));
+        const mappedApts: Consultation[] = appointments.map((a) => ({
+          id: a.id,
+          patientId: a.patient_id || a.id,
+          patientName: a.patient_name || 'Patient',
+          patientAvatar: '',
+          doctorId: a.doctor_id,
+          date: format(new Date(a.date), 'yyyy-MM-dd'),
+          time: a.start_time,
+          duration: 30,
+          type: mapType(a.type),
+          status: (a.status as Consultation['status']) || 'scheduled',
+          notes: a.notes || '',
+          prescriptions: [],
+          aiSummary: null,
+        }));
+        const merged = [...mappedConsults];
+        mappedApts.forEach((apt) => {
+          if (!merged.some((row) => row.id === apt.id)) merged.push(apt);
+        });
+        if (active) setRows(merged);
+      } catch {
+        if (active) setRows([]);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [dateFrom, dateTo]);
 
-    if (dateFrom) result = result.filter((c) => c.date >= dateFrom);
-    if (dateTo) result = result.filter((c) => c.date <= dateTo);
+  const filteredConsultations = useMemo(() => {
+    let result = [...rows];
     if (patientSearch.trim()) {
       const q = patientSearch.toLowerCase();
       result = result.filter((c) => c.patientName.toLowerCase().includes(q));
     }
     if (typeFilter !== 'all') result = result.filter((c) => c.type === typeFilter);
     if (statusFilter !== 'all') result = result.filter((c) => c.status === statusFilter);
-
     return result;
-  }, [dateFrom, dateTo, patientSearch, typeFilter, statusFilter]);
+  }, [rows, patientSearch, typeFilter, statusFilter]);
 
-  const totalPages = Math.ceil(filteredConsultations.length / ROWS_PER_PAGE);
+  const totalPages = Math.max(1, Math.ceil(filteredConsultations.length / ROWS_PER_PAGE));
   const paginatedConsultations = useMemo(() => {
     const start = (page - 1) * ROWS_PER_PAGE;
     return filteredConsultations.slice(start, start + ROWS_PER_PAGE);
@@ -93,101 +153,49 @@ export function ConsultationHistoryPage() {
     return { total, completed, cancelled, avgDuration, completionRate };
   }, [filteredConsultations]);
 
-  const handleViewDetails = (consultation: Consultation) => {
-    setSelectedConsultation(consultation);
-    setDetailModalOpen(true);
-  };
-
-  const handleReset = () => {
-    setDateFrom('');
-    setDateTo('');
-    setPatientSearch('');
-    setTypeFilter('all');
-    setStatusFilter('all');
-    setPage(1);
-  };
-
   return (
-    <div className="space-y-6">
-      {/* ── Header ── */}
+    <div className="space-y-4 2xl:space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-            Historique des Consultations
+          <h1 className="text-[22px] font-semibold tracking-tight text-[var(--text-primary)]">
+            Historique des consultations
           </h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Consultez et analysez l'ensemble de vos consultations passées
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-2 text-xs"
-          onClick={() => alert('Export en cours...')}
-        >
+        <Button variant="outline" size="sm" className="gap-2 text-xs">
           <Download className="h-3.5 w-3.5" />
           Exporter CSV
         </Button>
       </div>
 
-      {/* ── Stats ── */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        {[
-          { label: 'Total', value: stats.total, icon: BarChart3, color: 'text-[#0c3c7c]', bg: 'bg-[#0c3c7c]/5' },
-          { label: 'Complétées', value: stats.completed, icon: CheckCircle2, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-          { label: 'Annulées', value: stats.cancelled, icon: XCircle, color: 'text-red-600', bg: 'bg-red-50' },
-          { label: 'Durée moy.', value: `${stats.avgDuration} min`, icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
-          { label: 'Complétion', value: `${stats.completionRate}%`, icon: TrendingUp, color: 'text-blue-600', bg: 'bg-blue-50' },
-        ].map((stat) => (
-          <motion.div
-            key={stat.label}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-sm"
-          >
-            <div className={cn('flex h-10 w-10 items-center justify-center rounded-xl', stat.bg)}>
-              <stat.icon className={cn('h-5 w-5', stat.color)} />
-            </div>
-            <div>
-              <p className="text-xl font-bold text-gray-900">{stat.value}</p>
-              <p className="text-[11px] text-gray-500">{stat.label}</p>
-            </div>
-          </motion.div>
-        ))}
+      <div className="dashboard-kpi-grid">
+        <KPICard title="Total" value={stats.total} trendLabel={`${stats.total}`} icon={BarChart3} tone="teal" />
+        <KPICard title="Complétées" value={stats.completed} trendLabel={`${stats.completionRate}%`} icon={CheckCircle2} tone="violet" />
+        <KPICard title="Annulées" value={stats.cancelled} trendLabel={`${stats.cancelled}`} icon={XCircle} tone="pink" trendPositive={stats.cancelled === 0} />
+        <KPICard title="Durée moy." value={stats.avgDuration} unit="min" trendLabel={`${stats.avgDuration}`} icon={Clock} tone="yellow" />
       </div>
 
-      {/* ── Filters ── */}
-      <div className="flex flex-col gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:flex-wrap">
+      <div className="flex flex-col gap-3 preclinic-card p-4 sm:flex-row sm:items-center sm:flex-wrap">
         <div className="relative flex-1 sm:max-w-[220px]">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
           <Input
             placeholder="Rechercher patient..."
             value={patientSearch}
             onChange={(e) => { setPatientSearch(e.target.value); setPage(1); }}
-            className="h-9 rounded-lg border-gray-200 pl-9 text-sm focus:border-[#0c3c7c] focus:ring-1 focus:ring-[#0c3c7c]/20"
+            className="h-9 rounded-lg border-[var(--border)] pl-9 text-sm"
           />
         </div>
-
         <div className="flex items-center gap-2">
-          <Calendar className="h-4 w-4 text-gray-400" />
-          <Input
-            type="date"
-            value={dateFrom}
-            onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
-            className="h-9 w-36 rounded-lg border-gray-200 text-xs"
-          />
-          <span className="text-xs text-gray-400">au</span>
-          <Input
-            type="date"
-            value={dateTo}
-            onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
-            className="h-9 w-36 rounded-lg border-gray-200 text-xs"
-          />
+          <Calendar className="h-4 w-4 text-[var(--text-secondary)]" />
+          <Input type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPage(1); }} className="h-9 w-36 rounded-lg text-xs" />
+          <span className="text-xs text-[var(--text-secondary)]">au</span>
+          <Input type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setPage(1); }} className="h-9 w-36 rounded-lg text-xs" />
         </div>
-
         <Select value={typeFilter} onValueChange={(v) => { setTypeFilter(v); setPage(1); }}>
-          <SelectTrigger className="h-9 w-36 rounded-lg border-gray-200 text-xs">
-            <Filter className="mr-1.5 h-3.5 w-3.5 text-gray-400" />
+          <SelectTrigger className="h-9 w-36 rounded-lg text-xs">
+            <Filter className="mr-1.5 h-3.5 w-3.5" />
             <SelectValue placeholder="Type" />
           </SelectTrigger>
           <SelectContent>
@@ -198,168 +206,104 @@ export function ConsultationHistoryPage() {
             <SelectItem value="specialist">Spécialiste</SelectItem>
           </SelectContent>
         </Select>
-
         <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1); }}>
-          <SelectTrigger className="h-9 w-36 rounded-lg border-gray-200 text-xs">
+          <SelectTrigger className="h-9 w-36 rounded-lg text-xs">
             <SelectValue placeholder="Statut" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tous statuts</SelectItem>
             <SelectItem value="completed">Complétées</SelectItem>
             <SelectItem value="cancelled">Annulées</SelectItem>
+            <SelectItem value="confirmed">Confirmées</SelectItem>
+            <SelectItem value="scheduled">Planifiées</SelectItem>
           </SelectContent>
         </Select>
-
-        {(dateFrom || dateTo || patientSearch || typeFilter !== 'all' || statusFilter !== 'all') && (
-          <Button variant="ghost" size="sm" className="h-9 text-xs text-gray-500" onClick={handleReset}>
-            Réinitialiser
-          </Button>
-        )}
       </div>
 
-      {/* ── Table ── */}
-      <div className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
+      <div className="preclinic-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="border-b border-gray-100 bg-gray-50/50">
-                <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                  Patient
-                </th>
-                <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                  Date & Heure
-                </th>
-                <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                  Type
-                </th>
-                <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                  Durée
-                </th>
-                <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                  Statut
-                </th>
-                <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                  Résumé IA
-                </th>
-                <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                  Actions
-                </th>
+              <tr className="border-b border-[var(--border)] bg-[var(--surface-muted)]">
+                {['Patient', 'Date & Heure', 'Type', 'Durée', 'Statut', 'Résumé IA', ''].map((label) => (
+                  <th key={label} className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                    {label}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              <AnimatePresence mode="popLayout">
-                {paginatedConsultations.map((c, i) => {
-                  const typeCfg = typeConfig[c.type] ?? typeConfig.general;
-                  const statCfg = statusConfig[c.status] ?? statusConfig.completed;
-                  const TypeIcon = typeCfg.icon;
-                  const StatusIcon = statCfg.icon;
-
-                  return (
-                    <motion.tr
-                      key={c.id}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.15, delay: i * 0.03 }}
-                      className="group border-b border-gray-50 transition-colors hover:bg-gray-50/50"
-                    >
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <Avatar className="h-9 w-9">
-                            <AvatarImage src={c.patientAvatar} alt={c.patientName} />
-                            <AvatarFallback className="bg-[#0c3c7c]/5 text-[10px] font-bold text-[#0c3c7c]">
-                              {c.patientName.split(' ').map((n) => n[0]).join('')}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <p className="text-[13px] font-semibold text-gray-900">{c.patientName}</p>
-                            <p className="text-[10px] text-gray-400">ID: {c.patientId}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <p className="text-[13px] font-medium text-gray-800">{c.date}</p>
-                        <p className="text-[11px] text-gray-400">{c.time}</p>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold', typeCfg.bg, typeCfg.color)}>
-                          <TypeIcon className="h-3 w-3" />
-                          {typeCfg.label}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span className="text-[13px] font-medium text-gray-700">{c.duration} min</span>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold', statCfg.bg, statCfg.color)}>
-                          <StatusIcon className="h-3 w-3" />
-                          {statCfg.label}
-                        </span>
-                      </td>
-                      <td className="max-w-[200px] px-4 py-3.5">
-                        {c.aiSummary ? (
-                          <p className="truncate text-[11px] text-gray-500">{c.aiSummary}</p>
-                        ) : (
-                          <span className="text-[11px] text-gray-300">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 text-right">
-                        <div className="flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                          <button
-                            onClick={() => handleViewDetails(c)}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-[#0c3c7c]/5 hover:text-[#0c3c7c]"
-                            title="Voir détails"
-                          >
-                            <Eye className="h-4 w-4" />
-                          </button>
-                          <button
-                            className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-[#0c3c7c]/5 hover:text-[#0c3c7c]"
-                            title="Télécharger"
-                          >
-                            <Download className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </motion.tr>
-                  );
-                })}
-              </AnimatePresence>
+              {loading && (
+                <tr>
+                  <td colSpan={7} className="px-5 py-8 text-sm text-[var(--text-secondary)]">Chargement...</td>
+                </tr>
+              )}
+              {!loading && paginatedConsultations.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-5 py-8 text-sm text-[var(--text-secondary)]">Aucune consultation.</td>
+                </tr>
+              )}
+              {paginatedConsultations.map((c) => {
+                const typeCfg = typeConfig[c.type] ?? typeConfig.general;
+                const statCfg = statusConfig[c.status] ?? statusConfig.completed;
+                const TypeIcon = typeCfg.icon;
+                const StatusIcon = statCfg.icon;
+                return (
+                  <motion.tr key={c.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border-b border-[var(--border)] hover:bg-[var(--row-hover)]">
+                    <td className="px-4 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-9 w-9">
+                          <AvatarFallback className="bg-[var(--primary-light)] text-[10px] font-bold text-[var(--primary)]">
+                            {c.patientName.split(' ').map((n) => n[0]).join('')}
+                          </AvatarFallback>
+                        </Avatar>
+                        <p className="text-[13px] font-semibold text-[var(--text-primary)]">{c.patientName}</p>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <p className="text-[13px] font-medium text-[var(--text-primary)]">{c.date}</p>
+                      <p className="text-[11px] text-[var(--text-secondary)]">{c.time}</p>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold', typeCfg.bg, typeCfg.color)}>
+                        <TypeIcon className="h-3 w-3" />
+                        {typeCfg.label}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 text-[13px] text-[var(--text-primary)]">{c.duration} min</td>
+                    <td className="px-4 py-3.5">
+                      <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold', statCfg.bg, statCfg.color)}>
+                        <StatusIcon className="h-3 w-3" />
+                        {statCfg.label}
+                      </span>
+                    </td>
+                    <td className="max-w-[200px] px-4 py-3.5 text-[11px] text-[var(--text-secondary)]">
+                      {c.aiSummary || '—'}
+                    </td>
+                    <td className="px-4 py-3.5 text-right">
+                      <button
+                        onClick={() => { setSelectedConsultation(c); setDetailModalOpen(true); }}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary)]"
+                      >
+                        <Eye className="h-4 w-4" />
+                      </button>
+                    </td>
+                  </motion.tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
-
-        {/* ── Pagination ── */}
-        <div className="flex items-center justify-between border-t border-gray-100 bg-gray-50/30 px-5 py-3">
-          <p className="text-xs text-gray-500">
-            Affichage {((page - 1) * ROWS_PER_PAGE) + 1}-{Math.min(page * ROWS_PER_PAGE, filteredConsultations.length)} sur {filteredConsultations.length}
+        <div className="flex items-center justify-between border-t border-[var(--border)] px-5 py-3">
+          <p className="text-xs text-[var(--text-secondary)]">
+            {filteredConsultations.length} résultat(s)
           </p>
           <div className="flex items-center gap-1">
-            <button
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page <= 1}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 disabled:opacity-30"
-            >
+            <button onClick={() => setPage((p) => Math.max(1, p - 1))} className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)]">
               <ChevronLeft className="h-4 w-4" />
             </button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-              <button
-                key={p}
-                onClick={() => setPage(p)}
-                className={cn(
-                  'flex h-8 w-8 items-center justify-center rounded-lg text-xs font-medium transition-colors',
-                  p === page
-                    ? 'bg-[#0c3c7c] text-white shadow-sm'
-                    : 'text-gray-500 hover:bg-gray-100'
-                )}
-              >
-                {p}
-              </button>
-            ))}
-            <button
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={page >= totalPages}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 disabled:opacity-30"
-            >
+            <span className="text-xs text-[var(--text-secondary)]">{page}/{totalPages}</span>
+            <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)]">
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>

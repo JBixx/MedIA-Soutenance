@@ -117,7 +117,7 @@ export function UrgentCaseCard({ emergency, onTakeCharge, onResolve }: UrgentCas
 
       {/* AI suggestion */}
       {Boolean(emergency.description) && (
-        <div className="mb-3 rounded-xl border border-[#d9eee9] bg-[#ECF8F6] p-3">
+        <div className="mb-3 rounded-xl border border-[var(--primary-border)] bg-[#ECF8F6] p-3">
           <div className="mb-1 flex items-center gap-2 text-sm font-semibold text-[var(--primary)]">
             <Sparkles className="h-4 w-4" />
             Suggestion IA
@@ -160,7 +160,7 @@ export function UrgentCaseCard({ emergency, onTakeCharge, onResolve }: UrgentCas
             <Button size="sm" className="bg-[var(--primary)] hover:bg-[var(--primary-dark)]" onClick={() => navigate(ROUTES.PATIENTS)}>
               Consultation urgence
             </Button>
-            <Button size="sm" variant="outline" className="border-[#d9eee9] text-[var(--primary)]" onClick={() => onResolve(emergency.id)}>
+            <Button size="sm" variant="outline" className="border-[var(--primary-border)] text-[var(--primary)]" onClick={() => onResolve(emergency.id)}>
               Marquer résolue
             </Button>
           </>

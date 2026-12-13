@@ -8,7 +8,7 @@ from datetime import datetime, timezone, timedelta
 from sqlalchemy.orm import Session
 from sqlalchemy import func, extract
 
-from app.modules.patients.models import Patient
+from app.modules.patients.models import Patient, Payment
 from app.modules.consultations.models import Consultation, Appointment
 from app.modules.doctors.models import Doctor
 from app.modules.dashboard.schemas import (
@@ -21,6 +21,8 @@ from app.modules.dashboard.schemas import (
     UpcomingAppointment,
     DashboardChartsData,
     DashboardOverview,
+    DoctorPaymentItem,
+    DoctorPaymentsOverview,
 )
 
 
@@ -218,4 +220,44 @@ def get_dashboard_overview(db: Session, doctor_id: UUID) -> DashboardOverview:
         recent_consultations=recent_consults,
         upcoming_appointments=[UpcomingAppointment.model_validate(a) for a in upcoming],
         charts=charts,
+    )
+
+
+def get_doctor_payments(db: Session, doctor_id: UUID) -> DoctorPaymentsOverview:
+    rows = (
+        db.query(Payment)
+        .filter(Payment.doctor_id == doctor_id)
+        .order_by(Payment.created_at.desc())
+        .limit(80)
+        .all()
+    )
+    items: list[DoctorPaymentItem] = []
+    total_paid = 0.0
+    pending_amount = 0.0
+    for payment in rows:
+        patient = db.query(Patient).filter(Patient.id == payment.patient_id).first()
+        name = f"{patient.first_name} {patient.last_name}".strip() if patient else "Patient"
+        amount = float(payment.amount or 0)
+        status = payment.status or "pending"
+        if status in {"completed", "paid"}:
+            total_paid += amount
+        else:
+            pending_amount += amount
+        items.append(
+            DoctorPaymentItem(
+                id=payment.id,
+                date=payment.paid_at or payment.created_at,
+                patient_name=name,
+                ref=payment.transaction_ref,
+                method=payment.method or "card",
+                amount=amount,
+                currency=payment.currency or "XAF",
+                status=status,
+            )
+        )
+    return DoctorPaymentsOverview(
+        total_paid=total_paid,
+        pending_amount=pending_amount,
+        count=len(items),
+        items=items,
     )

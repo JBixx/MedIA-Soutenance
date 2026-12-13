@@ -47,80 +47,23 @@ const typeConfig: Record<
   },
 };
 
-const mockTimelineEvents: TimelineEvent[] = [
-  {
-    id: '1',
-    date: '2025-02-10T10:00:00',
-    type: 'consultation',
-    title: 'Consultation de suivi',
-    doctor: 'Dr. Martin',
-    notes: 'Contrôle glycémie et tension. Adaptation posologie Metformine. Patient stable.',
-  },
-  {
-    id: '2',
-    date: '2025-02-05T14:30:00',
-    type: 'exam',
-    title: 'Bilan sanguin complet',
-    doctor: 'Labo Central',
-    notes: 'HbA1c: 6.8%, créatinine normale. Cholestérol LDL à surveiller.',
-  },
-  {
-    id: '3',
-    date: '2025-01-28T09:00:00',
-    type: 'consultation',
-    title: 'Consultation cardiologie',
-    doctor: 'Dr. Lefebvre',
-    notes: 'ECG normal. Fibrillation auriculaire contrôlée sous traitement.',
-  },
-  {
-    id: '4',
-    date: '2025-01-15T16:00:00',
-    type: 'emergency',
-    title: 'Passage aux urgences',
-    doctor: 'Dr. Dubois',
-    notes: 'Douleur thoracique. Bilan cardiaque négatif. Probable anxiété.',
-  },
-  {
-    id: '5',
-    date: '2024-12-20T08:00:00',
-    type: 'hospitalization',
-    title: 'Hospitalisation courte',
-    doctor: 'Dr. Simon',
-    notes: 'Surveillance post-ajustement anticoagulant. Sortie à J2.',
-  },
-  {
-    id: '6',
-    date: '2024-12-10T11:00:00',
-    type: 'exam',
-    title: 'Échographie abdominale',
-    doctor: 'Dr. Garnier',
-    notes: 'Foie et vésicule normaux. Pas de lithiase.',
-  },
-  {
-    id: '7',
-    date: '2024-11-25T10:30:00',
-    type: 'consultation',
-    title: 'Consultation générale',
-    doctor: 'Dr. Martin',
-    notes: 'Renouvellement ordonnance. Bilan annuel diabète.',
-  },
-  {
-    id: '8',
-    date: '2024-11-05T15:00:00',
-    type: 'exam',
-    title: 'Radiographie thoracique',
-    doctor: 'Dr. Vincent',
-    notes: 'Poumons clairs. Pas d\'anomalie.',
-  },
-];
+const mockTimelineEvents: TimelineEvent[] = [];
 
 interface HealthTimelineProps {
   patientId?: string;
 }
 
-export function HealthTimeline({ patientId }: HealthTimelineProps) {
+export function HealthTimeline({ patientId: _patientId }: HealthTimelineProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const events = mockTimelineEvents;
+
+  if (events.length === 0) {
+    return (
+      <p className="py-8 text-center text-sm text-gray-500">
+        Aucun événement médical enregistré pour ce patient.
+      </p>
+    );
+  }
 
   return (
     <div className="relative">

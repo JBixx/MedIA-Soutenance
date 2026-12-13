@@ -27,9 +27,6 @@ interface MedicalRecordTabProps {
   patient: Patient;
 }
 
-const mockSurgeries = ['Appendicectomie (2010)', 'Chirurgie cataracte droite (2022)'];
-const mockVaccinations = ['COVID-19 (3 doses)', 'Grippe 2024', 'DTP'];
-
 function VitalSignItem({
   icon: Icon,
   label,
@@ -150,17 +147,13 @@ export function MedicalRecordTab({ patient }: MedicalRecordTabProps) {
             <div>
               <p className="mb-2 text-xs text-gray-500">Chirurgies</p>
               <ul className="list-inside list-disc text-sm text-gray-700">
-                {mockSurgeries.map((s) => (
-                  <li key={s}>{s}</li>
-                ))}
+                <li className="list-none text-gray-500">Aucune chirurgie renseignée</li>
               </ul>
             </div>
             <div>
               <p className="mb-2 text-xs text-gray-500">Vaccinations</p>
               <ul className="list-inside list-disc text-sm text-gray-700">
-                {mockVaccinations.map((v) => (
-                  <li key={v}>{v}</li>
-                ))}
+                <li className="list-none text-gray-500">Aucune vaccination renseignée</li>
               </ul>
             </div>
           </CardContent>

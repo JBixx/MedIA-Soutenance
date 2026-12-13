@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    # Sur master, la CI est lancée par le workflow CD (deploy.yml) avant le déploiement.
+    branches-ignore: [master, main]
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (tests + démarrage sur PostgreSQL)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: media_care
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/media_care
+      SECRET_KEY: ci-secret-key
+      DEBUG: "false"
+      # Pas d'appel réseau vers le modèle pendant les tests unitaires (contrat testé à part).
+      AI_PROVIDER: simulation
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Tests unitaires
+        run: python -m pytest -q
+      - name: Démarrage de l'API et contrôle de santé
+        run: |
+          python -m uvicorn main:app --host 127.0.0.1 --port 8000 > uvicorn.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8000/health && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8000/health
+          curl -fsS http://127.0.0.1:8000/api/v1/ai/health
+          code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/api/v1/ai/status)
+          test "$code" = "401" || { echo "/ai/status devrait exiger une authentification (reçu $code)"; exit 1; }
+      - name: Journal de l'API
+        if: always()
+        run: cat uvicorn.log || true
+
+  ai-contract:
+    name: Contrat de l'API du modèle IA (en ligne)
+    runs-on: ubuntu-latest
+    # Dépend d'un service externe (en veille sur l'offre gratuite) : informatif, non bloquant.
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Réveil de l'API du modèle
+        run: curl -s -m 120 https://media-care-api.onrender.com/health || true
+      - name: Test de contrat
+        env:
+          AI_LIVE_TEST: "1"
+        run: python -m pytest -q -k live
+
+  frontend:
+    name: Frontend (lint + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/doctor-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/doctor-web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build

@@ -2,9 +2,19 @@ export const ROUTES = {
   HOME: '/',
   LOGIN: '/login',
   REGISTER: '/register',
+  REGISTER_APPLY: '/register/apply',
+  REGISTER_SUCCESS: '/register/success',
   FORGOT_PASSWORD: '/forgot-password',
+  RESET_PASSWORD: '/reset-password',
   DOCTOR_FORCE_PASSWORD: '/doctor/change-password',
+  DOCTOR_CONTRACT: '/doctor/contrat',
   DASHBOARD: '/dashboard',
+  HOSPITAL_DASHBOARD: '/hospital',
+  HOSPITAL_PATIENTS: '/hospital/patients',
+  HOSPITAL_BOOK: '/hospital/book',
+  HOSPITAL_REQUESTS: '/hospital/requests',
+  HOSPITAL_TELECONSULTATION: '/hospital/teleconsultation/:id',
+  HOSPITAL_MESSAGES: '/hospital/messages',
   ADMIN_DASHBOARD: '/admin/dashboard',
   ADMIN_STATS: '/admin/stats',
   ADMIN_DOCTORS: '/admin/doctors',
@@ -16,9 +26,16 @@ export const ROUTES = {
   PATIENT_DETAIL: '/patients/:id',
   CONSULTATIONS: '/consultations',
   CONSULTATION_DETAIL: '/consultation/:id',
+  REQUESTS: '/requests',
+  /** @deprecated v1 SOS — soft-deprecated, kept for legacy links */
   EMERGENCY: '/emergency',
   HISTORY: '/history',
   SCHEDULE: '/schedule',
   MESSAGES: '/messages',
+  PAYMENTS: '/payments',
   SETTINGS: '/settings',
 } as const;
+
+export function hospitalTeleconsultationPath(appointmentId: string): string {
+  return ROUTES.HOSPITAL_TELECONSULTATION.replace(':id', encodeURIComponent(appointmentId));
+}

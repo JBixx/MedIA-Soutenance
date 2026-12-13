@@ -62,11 +62,9 @@ export function AdminUsersPage() {
         subtitle="Consultez le détail de chaque compte pour modifier, bloquer ou supprimer en toute sécurité."
         actionLabel="Appliquer les filtres"
         onAction={() => void loadDoctors()}
-        imageSrc="/images/medecin14.png"
-        imageAlt="Illustration comptes médecins"
       />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="dashboard-kpi-grid">
         <KPICard title="Total comptes" value={stats.total} icon={Users} trendLabel="+4%" tone="teal" />
         <KPICard title="Validés" value={stats.validated} icon={UserCheck} trendLabel="+12%" tone="pink" chartType="bar" />
         <KPICard title="En attente" value={stats.pending} icon={Eye} trendLabel="-2%" trendPositive={false} tone="yellow" />
@@ -79,7 +77,7 @@ export function AdminUsersPage() {
           <Input placeholder="Recherche par nom/email" value={search} onChange={(e) => setSearch(e.target.value)} />
           <Input placeholder="Spécialité" value={specialty} onChange={(e) => setSpecialty(e.target.value)} />
           <select
-            className="h-10 rounded-lg border border-[var(--border)] bg-white px-3 text-sm text-[var(--text-secondary)]"
+            className="h-10 rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-secondary)]"
             value={status}
             onChange={(e) => setStatus(e.target.value as typeof status)}
           >
@@ -89,7 +87,7 @@ export function AdminUsersPage() {
             <option value="rejected">Rejeté</option>
           </select>
           <select
-            className="h-10 rounded-lg border border-[var(--border)] bg-white px-3 text-sm text-[var(--text-secondary)]"
+            className="h-10 rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-secondary)]"
             value={accountState}
             onChange={(e) => setAccountState(e.target.value as typeof accountState)}
           >
@@ -121,7 +119,7 @@ export function AdminUsersPage() {
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-lg font-semibold tracking-tight text-[var(--text-primary)]">Liste des comptes</h3>
             <div className="flex items-center gap-2 text-xs">
-              <span className="rounded-full bg-[#E8F5F3] px-2 py-1 font-semibold text-[#2B8C7E]">{stats.validated} validés</span>
+              <span className="rounded-full bg-[var(--primary-light)] px-2 py-1 font-semibold text-[var(--primary)]">{stats.validated} validés</span>
               <span className="rounded-full bg-[#FFF6DC] px-2 py-1 font-semibold text-[#B6881B]">{stats.pending} en attente</span>
               <span className="rounded-full bg-[#FFEAF0] px-2 py-1 font-semibold text-[#E05573]">{stats.blocked} bloqués</span>
             </div>
@@ -136,7 +134,7 @@ export function AdminUsersPage() {
             <div className="overflow-x-auto rounded-[14px] border border-[var(--border)]">
               <table className="w-full">
                 <thead>
-                  <tr className="border-b border-[var(--border)] bg-[#fbfcfd]">
+                  <tr className="border-b border-[var(--border)] bg-[var(--surface-muted)]">
                     <th className="py-3 pl-4 text-left text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">Médecin</th>
                     <th className="py-3 text-left text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">Spécialité</th>
                     <th className="py-3 text-left text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">Statut</th>
@@ -148,7 +146,7 @@ export function AdminUsersPage() {
                   {doctors.map((doctor) => (
                     <tr
                       key={doctor.id}
-                      className="cursor-pointer border-b border-[var(--border)] last:border-0 hover:bg-[#F8FBFB]"
+                      className="preclinic-row-hover cursor-pointer border-b border-[var(--border)] last:border-0"
                       onClick={() => navigate(ROUTES.ADMIN_USER_DETAIL.replace(':id', doctor.id))}
                     >
                       <td className="py-3 pl-4">
@@ -160,6 +158,15 @@ export function AdminUsersPage() {
                         <Badge variant={doctor.status === 'validated' ? 'success' : doctor.status === 'pending' ? 'warning' : 'destructive'} className="rounded-full">
                           {doctor.status === 'validated' ? 'Validé' : doctor.status === 'pending' ? 'En attente' : 'Rejeté'}
                         </Badge>
+                        {doctor.status === 'validated' && doctor.contract_status && doctor.contract_status !== 'approved' && (
+                          <Badge variant={doctor.contract_status === 'submitted' ? 'warning' : 'secondary'} className="ml-1.5 rounded-full">
+                            {doctor.contract_status === 'submitted'
+                              ? 'Contrat reçu'
+                              : doctor.contract_status === 'rejected'
+                                ? 'Contrat à renvoyer'
+                                : 'Contrat attendu'}
+                          </Badge>
+                        )}
                       </td>
                       <td className="py-3">
                         <Badge variant={doctor.is_active ? 'success' : 'secondary'} className="rounded-full">

@@ -17,7 +17,10 @@ from app.modules.doctors.models import Doctor
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
 
 
-async def get_current_user(
+# Dépendances volontairement synchrones : elles interrogent la base avec une session
+# SQLAlchemy bloquante. FastAPI les exécute alors dans un thread, sans bloquer la boucle
+# d'événements (qui sert aussi la signalisation WebSocket des téléconsultations).
+def get_current_user(
     token: Optional[str] = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> Doctor:
@@ -32,16 +35,23 @@ async def get_current_user(
     if not user_id:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token invalide")
 
-    doctor = db.query(Doctor).filter(Doctor.id == UUID(user_id)).first()
+    try:
+        doctor_id = UUID(user_id)
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token invalide")
+
+    doctor = db.query(Doctor).filter(Doctor.id == doctor_id).first()
     if not doctor:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable")
     if not doctor.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Compte désactivé")
+    if int(payload.get("tv", 0)) != int(getattr(doctor, "token_version", 0) or 0):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session révoquée")
 
     return doctor
 
 
-async def get_current_active_doctor(
+def get_current_active_doctor(
     current_user: Doctor = Depends(get_current_user),
 ) -> Doctor:
     if current_user.status != "validated":
@@ -49,7 +59,7 @@ async def get_current_active_doctor(
     return current_user
 
 
-async def get_current_admin(
+def get_current_admin(
     token: Optional[str] = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> Admin:

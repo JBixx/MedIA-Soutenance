@@ -1,8 +1,9 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import {
-  AlertCircle,
   Calendar,
+  CalendarPlus,
   CheckSquare,
+  ClipboardList,
   HeartPulse,
   History,
   LayoutDashboard,
@@ -13,14 +14,13 @@ import {
   ShieldCheck,
   UserCog,
   Users,
-  Video,
+  Wallet,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { useThemeStore } from '@/store/themeStore';
 import { useAuthStore } from '@/store/authStore';
-import { cn, getInitials } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { ROUTES } from '@/constants/routes';
 
 interface NavItem {
@@ -40,16 +40,37 @@ const doctorNavGroups: NavGroup[] = [
     items: [
       { path: ROUTES.DASHBOARD, icon: LayoutDashboard, label: 'Dashboard' },
       { path: ROUTES.PATIENTS, icon: Users, label: 'Patients' },
-      { path: ROUTES.EMERGENCY, icon: AlertCircle, label: 'Urgences' },
+      { path: ROUTES.REQUESTS, icon: ClipboardList, label: 'Demandes' },
     ],
   },
   {
     label: 'Other Menu',
     items: [
+      { path: ROUTES.PAYMENTS, icon: Wallet, label: 'Paiements' },
       { path: ROUTES.HISTORY, icon: History, label: 'Historique' },
       { path: ROUTES.SCHEDULE, icon: Calendar, label: 'Planning' },
       { path: ROUTES.MESSAGES, icon: MessageCircle, label: 'Messages' },
     ],
+  },
+  {
+    label: 'Help & Settings',
+    items: [{ path: ROUTES.SETTINGS, icon: Settings, label: 'Paramètres' }],
+  },
+];
+
+const hospitalNavGroups: NavGroup[] = [
+  {
+    label: 'Main Menu',
+    items: [
+      { path: ROUTES.HOSPITAL_DASHBOARD, icon: LayoutDashboard, label: 'Dashboard' },
+      { path: ROUTES.HOSPITAL_PATIENTS, icon: Users, label: 'Patients' },
+      { path: ROUTES.HOSPITAL_BOOK, icon: CalendarPlus, label: 'Réserver' },
+      { path: ROUTES.HOSPITAL_REQUESTS, icon: ClipboardList, label: 'Demandes & visio' },
+    ],
+  },
+  {
+    label: 'Other Menu',
+    items: [{ path: ROUTES.HOSPITAL_MESSAGES, icon: MessageCircle, label: 'Messages' }],
   },
   {
     label: 'Help & Settings',
@@ -82,17 +103,50 @@ interface SidebarProps {
   onMobileClose?: () => void;
 }
 
+function navForRole(role?: string): NavGroup[] {
+  if (role === 'admin') return adminNavGroups;
+  if (role === 'hospital') return hospitalNavGroups;
+  return doctorNavGroups;
+}
+
+function homeForUser(role?: string): string {
+  if (role === 'admin') return ROUTES.ADMIN_DASHBOARD;
+  if (role === 'hospital') return ROUTES.HOSPITAL_DASHBOARD;
+  return ROUTES.DASHBOARD;
+}
+
 export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
   const { sidebarCollapsed, toggleSidebar } = useThemeStore();
   const { user } = useAuthStore();
-  const navGroups = user?.role === 'admin' ? adminNavGroups : doctorNavGroups;
-  const homeRoute = user?.role === 'admin' ? ROUTES.ADMIN_DASHBOARD : ROUTES.DASHBOARD;
+  const navGroups = navForRole(user?.role);
+  const homeRoute = homeForUser(user?.role);
   const location = useLocation();
-  const width = sidebarCollapsed ? 88 : 260;
+  const width = sidebarCollapsed ? 88 : 252;
+  const promoHref =
+    user?.role === 'hospital'
+      ? ROUTES.HOSPITAL_REQUESTS
+      : user?.role === 'admin'
+        ? ROUTES.ADMIN_DOCTORS
+        : ROUTES.REQUESTS;
+  const promoLabel =
+    user?.role === 'hospital'
+      ? 'Voir les demandes'
+      : user?.role === 'admin'
+        ? 'Validation médecins'
+        : 'Voir les demandes';
+  const promoText =
+    user?.role === 'admin'
+      ? 'Dossiers médecins en attente de validation.'
+      : 'Demandes hôpital à traiter depuis votre espace.';
+  const promoImage =
+    user?.role === 'hospital'
+      ? '/images/Medicament2.webp'
+      : user?.role === 'admin'
+        ? '/images/Medicament3.webp'
+        : '/images/Medicament.webp';
 
   return (
     <>
-      {/* Mobile overlay */}
       {isMobileOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm lg:hidden"
@@ -103,56 +157,44 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
 
       <aside
         className={cn(
-          'fixed left-0 top-0 z-50 flex h-screen flex-col border-r border-[var(--border)] bg-[var(--bg-sidebar)] transition-all duration-300 ease-in-out',
+          'fixed left-0 top-0 z-50 flex h-screen flex-col overflow-visible border-r border-[var(--border)] bg-[var(--bg-sidebar)] transition-all duration-300 ease-in-out',
           'lg:translate-x-0',
           isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         )}
         style={{ width }}
       >
-        <div className="flex h-16 shrink-0 items-center border-b border-[var(--border)] px-4">
-          <NavLink to={homeRoute} className="flex items-center gap-3">
-            <span className={cn('inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary)] text-white', sidebarCollapsed && 'mx-auto')}>
+        <div className="flex h-[72px] shrink-0 items-center px-4">
+          <NavLink to={homeRoute} className="flex items-center gap-2.5">
+            <span
+              className={cn(
+                'inline-flex h-9 w-9 items-center justify-center rounded-[10px] bg-[var(--primary)] text-white',
+                sidebarCollapsed && 'mx-auto'
+              )}
+            >
               <HeartPulse className="h-5 w-5" />
             </span>
             {!sidebarCollapsed && (
-              <span className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                Pre Clinic
+              <span className="truncate text-[15px] font-bold text-[var(--text-primary)]">
+                MedIA Care
               </span>
             )}
           </NavLink>
         </div>
 
-        <div
-          className={cn(
-            'flex items-center gap-3 border-b border-[var(--border)] px-4 py-4',
-            sidebarCollapsed && 'flex-col justify-center px-2'
-          )}
-        >
-          <Avatar className="h-10 w-10 shrink-0">
-            <AvatarImage src={user?.avatar} alt={user?.firstName} />
-            <AvatarFallback>
-              {user ? getInitials(user.firstName, user.lastName) : 'DR'}
-            </AvatarFallback>
-          </Avatar>
-          {!sidebarCollapsed && user && (
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-[var(--text-primary)]">
-                {user.role === 'admin' ? 'Admin' : 'Dr.'} {user.firstName} {user.lastName}
-              </p>
-              <p className="truncate text-xs text-[var(--text-secondary)]">
-                {user.role === 'admin' ? 'Administration' : user.specialty}
-              </p>
-            </div>
-          )}
-        </div>
-
-        <nav className="flex-1 overflow-y-auto px-2 py-3">
+        <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
           {navGroups.map((group) => (
             <div key={group.label}>
-              {!sidebarCollapsed && <p className="preclinic-group-label px-3">{group.label}</p>}
+              {!sidebarCollapsed && <p className="preclinic-group-label px-2">{group.label}</p>}
               <ul className="space-y-1">
                 {group.items.map((item) => {
-                  const isActive = location.pathname === item.path || location.pathname.startsWith(`${item.path}/`);
+                  const isExactHome =
+                    item.path === ROUTES.DASHBOARD ||
+                    item.path === ROUTES.HOSPITAL_DASHBOARD ||
+                    item.path === ROUTES.ADMIN_DASHBOARD;
+                  const isActive = isExactHome
+                    ? location.pathname === item.path
+                    : location.pathname === item.path ||
+                      location.pathname.startsWith(`${item.path}/`);
                   const Icon = item.icon;
                   return (
                     <li key={item.path}>
@@ -160,11 +202,11 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
                         to={item.path}
                         onClick={onMobileClose}
                         className={cn(
-                          'mx-[12px] flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm font-medium transition-all',
+                          'flex items-center gap-3 rounded-[10px] px-3 py-[10px] text-sm font-medium transition-all',
                           isActive
-                            ? 'bg-[var(--primary)] text-white'
+                            ? 'bg-[var(--primary)] text-white shadow-[0_6px_16px_rgb(var(--primary-rgb)/0.28)]'
                             : 'text-[var(--text-secondary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary)]',
-                          sidebarCollapsed && 'mx-1 justify-center px-2'
+                          sidebarCollapsed && 'justify-center px-2'
                         )}
                       >
                         <Icon className="h-[18px] w-[18px] shrink-0" />
@@ -178,13 +220,39 @@ export function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
           ))}
         </nav>
 
-        <div className="border-t border-[var(--border)] p-3">
+        <div className="shrink-0 px-3 pb-3">
+          {sidebarCollapsed ? (
+            <NavLink to={promoHref} onClick={onMobileClose} className="mb-3 flex justify-center">
+              <img src={promoImage} alt="" className="h-12 w-12 object-contain" />
+            </NavLink>
+          ) : (
+            <div className="preclinic-promo relative mb-3 mt-10 overflow-visible rounded-[18px] px-3.5 pb-4 pt-14 text-center">
+              {/* Conteneur positionné + image animée : les deux transforms ne se contrarient pas. */}
+              <span className="pointer-events-none absolute -top-11 left-1/2 -translate-x-1/2">
+                <img
+                  src={promoImage}
+                  alt=""
+                  className="anim-float h-[92px] w-auto object-contain drop-shadow-[0_10px_16px_rgb(var(--primary-rgb)/0.28)]"
+                />
+              </span>
+              <p className="text-[12px] font-medium leading-snug text-[var(--text-primary)]">
+                {promoText}
+              </p>
+              <NavLink
+                to={promoHref}
+                onClick={onMobileClose}
+                className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-lg bg-[var(--primary)] text-xs font-semibold text-white"
+              >
+                {promoLabel}
+              </NavLink>
+            </div>
+          )}
           <Button
             variant="ghost"
             size="sm"
             onClick={toggleSidebar}
             className={cn(
-              'w-full justify-start gap-3 text-[var(--text-secondary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary)] lg:flex',
+              'hidden w-full justify-start gap-3 text-[var(--text-secondary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary)] lg:flex',
               sidebarCollapsed && 'justify-center px-0'
             )}
           >

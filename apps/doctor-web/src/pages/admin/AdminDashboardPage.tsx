@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { addDays, endOfMonth, endOfWeek, format, isSameMonth, isToday, startOfMonth, startOfWeek } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { motion } from 'framer-motion';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { CalendarDays, CheckSquare, ChevronDown, HeartPulse, Stethoscope, Users, Waves } from 'lucide-react';
+import { ChevronDown, HeartPulse, Stethoscope, Users, Waves } from 'lucide-react';
+import { HeroBanner } from '@/components/ui/HeroBanner';
 import { useAuthStore } from '@/store/authStore';
+import { useThemeStore } from '@/store/themeStore';
 import {
   fetchAdminStats,
   fetchDoctorsForReview,
@@ -13,25 +16,45 @@ import {
   type AdminTeleconsultationOverview,
 } from '@/services/api/admin';
 
+const fadeUp = {
+  hidden: { opacity: 0, y: 16 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.4 } },
+};
+
+const stagger = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.07 } },
+};
+
+function useChartTheme() {
+  const isDark = useThemeStore((state) => state.isDark);
+  return {
+    grid: isDark ? '#2a3340' : '#EEF0F4',
+    tick: isDark ? '#9aa5b5' : '#B0BAC9',
+    tooltipBg: isDark ? '#1a222c' : '#ffffff',
+    tooltipBorder: isDark ? '#2a3340' : '#EEF0F4',
+  };
+}
+
 export function AdminDashboardPage() {
   const [stats, setStats] = useState<AdminPlatformStats>({
-    total_doctors: 110,
-    pending_doctors: 38,
-    validated_doctors: 120,
-    rejected_doctors: 7,
-    total_patients: 368,
-    total_consultations: 730,
-    new_doctors_this_month: 34,
+    total_doctors: 0,
+    pending_doctors: 0,
+    validated_doctors: 0,
+    rejected_doctors: 0,
+    total_patients: 0,
+    total_consultations: 0,
+    new_doctors_this_month: 0,
   });
   const [doctors, setDoctors] = useState<AdminDoctorCandidate[]>([]);
   const [teleOverview, setTeleOverview] = useState<AdminTeleconsultationOverview>({
-    total_consultations: 730,
-    teleconsultations_total: 264,
-    teleconsultations_today: 14,
-    in_progress_count: 3,
-    completed_count: 198,
-    cancelled_count: 12,
-    avg_duration_minutes: 28.0,
+    total_consultations: 0,
+    teleconsultations_total: 0,
+    teleconsultations_today: 0,
+    in_progress_count: 0,
+    completed_count: 0,
+    cancelled_count: 0,
+    avg_duration_minutes: 0,
     upcoming: [],
   });
   const [hasApiError, setHasApiError] = useState(false);
@@ -64,89 +87,89 @@ export function AdminDashboardPage() {
 
   const areaData = useMemo(
     () => [
-      { label: 'Jan', value: 22 }, { label: 'Fev', value: 36 }, { label: 'Mar', value: 37 },
-      { label: 'Avr', value: 28 }, { label: 'Mai', value: 45 }, { label: 'Jun', value: 42 },
-      { label: 'Jul', value: 58 }, { label: 'Aou', value: 62 }, { label: 'Sep', value: 44 },
-      { label: 'Oct', value: 46 }, { label: 'Nov', value: 47 }, { label: 'Dec', value: Math.min(stats.new_doctors_this_month + 40, 95) },
+      { label: 'En cours', value: teleOverview.in_progress_count },
+      { label: "Aujourd'hui", value: teleOverview.teleconsultations_today },
+      { label: 'Terminées', value: teleOverview.completed_count },
+      { label: 'Annulées', value: teleOverview.cancelled_count },
     ],
-    [stats]
+    [teleOverview]
   );
 
   const tableRows = useMemo(() => {
-    if (!doctors.length) {
-      return [
-        { id: '1', name: 'Dr. Jenny Smith', diagnosis: 'Dermatologie', date: '12.05.2022', status: 'Replanifie', statusTone: 'success' as const },
-        { id: '2', name: 'Dr. Daniel Bruk', diagnosis: 'Cardiologie', date: '10.05.2022', status: 'Annule', statusTone: 'danger' as const },
-      ];
-    }
-    return doctors.slice(0, 6).map((doctor, index) => ({
-      id: doctor.id,
-      name: `Dr. ${doctor.first_name} ${doctor.last_name}`,
-      diagnosis: doctor.specialty || ['Dermatologie', 'Cardiologie', 'Orthopedie', 'Neurologie'][index % 4],
-      date: format(addDays(new Date(), -index * 2), 'dd.MM.yyyy'),
-      status: doctor.status === 'validated' ? 'Replanifie' : 'Annule',
-      statusTone: doctor.status === 'validated' ? ('success' as const) : ('danger' as const),
-    }));
+    const statusLabel: Record<string, { label: string; statusTone: 'success' | 'danger' }> = {
+      validated: { label: 'Validé', statusTone: 'success' },
+      pending: { label: 'En attente', statusTone: 'danger' },
+      rejected: { label: 'Rejeté', statusTone: 'danger' },
+    };
+    return doctors.slice(0, 6).map((doctor) => {
+      const status = statusLabel[doctor.status] || statusLabel.pending;
+      return {
+        id: doctor.id,
+        name: `Dr. ${doctor.first_name} ${doctor.last_name}`,
+        diagnosis: doctor.specialty || '—',
+        date: doctor.created_at ? format(new Date(doctor.created_at), 'dd.MM.yyyy') : '—',
+        status: status.label,
+        statusTone: status.statusTone,
+      };
+    });
   }, [doctors]);
 
   return (
     <div className="space-y-4 2xl:space-y-5">
-      <div className="text-sm text-[var(--text-secondary)]">
-        <span className="font-semibold text-[var(--text-primary)]">Tableau de bord</span> <span>›</span> Vue administrateur
-      </div>
+      <div className="space-y-1">
+        <div className="h-5 sm:h-6" aria-hidden />
 
-      {hasApiError && (
-        <div className="rounded-xl border border-[#FFE3EA] bg-[#FFF5F8] px-4 py-2 text-xs text-[#C64F71]">
-          Donnees en direct indisponibles. Affichage d&apos;une version de secours visuelle.
-        </div>
-      )}
+        {hasApiError && (
+          <div className="rounded-xl border border-[#FFE3EA] bg-[#FFF5F8] px-4 py-2 text-xs text-[#C64F71] dark:border-[#5a2a38] dark:bg-[#3a1e28] dark:text-[#f3a0b4]">
+            Données en direct indisponibles. Aucune statistique n&apos;est affichée.
+          </div>
+        )}
 
-      <section className="relative overflow-hidden rounded-2xl bg-[linear-gradient(135deg,#2B8C7E_0%,#1E9E8E_100%)] px-6 py-7 lg:px-7 xl:px-8">
-        <div className="absolute inset-0 opacity-10 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:16px_16px]" />
-        <div className="relative z-10 max-w-[65%] text-white xl:max-w-[62%]">
-          <h1 className="text-[27px] font-semibold leading-tight lg:text-[30px] xl:text-[36px]">
-            Bonjour, {user?.firstName || 'Daniel'} {user?.lastName || 'Bruk'}
-          </h1>
-          <p className="mt-2 text-sm text-white/85 xl:text-[15px]">
-            Bonne journee de travail. Voici votre vue consolidee des activites administratives.
-          </p>
-          <button
-            type="button"
-            className="mt-5 rounded-[8px] border-2 border-white px-4 py-2 text-sm font-semibold text-white transition hover:bg-white hover:text-[#2B8C7E]"
-          >
-            Creer un rendez-vous
-          </button>
-        </div>
-        <img
-          src="/images/medecin11.png"
-          alt="Medecin 11"
-          className="absolute bottom-0 right-3 hidden h-[150px] w-[150px] object-contain md:block lg:h-[170px] lg:w-[170px] xl:right-6 xl:h-[190px] xl:w-[190px]"
-        />
-      </section>
-
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4 xl:gap-4">
-        <KpiClone title="Rythme moyen" value={stats.total_doctors} unit="bpm" trend="12%" icon={HeartPulse} tone="teal" />
-        <KpiClone title="Dossiers en attente" value={stats.pending_doctors} unit="cas" trend="-20%" icon={Stethoscope} tone="green" />
-        <KpiClone title="Comptes valides" value={stats.validated_doctors} unit="profils" trend="-40%" icon={Users} tone="yellow" />
-        <KpiClone
-          title="Teleconsultations"
-          value={teleOverview.teleconsultations_today}
-          unit="aujourd'hui"
-          trend={`${teleOverview.in_progress_count} en cours`}
-          icon={Waves}
-          tone="pink"
+        <HeroBanner
+          title={`Bonjour${user ? `, ${user.firstName} ${user.lastName}` : ''}`}
+          subtitle="Voici la vue consolidée des activités administratives, alimentée par la base de données."
+          actionLabel="Creer un rendez-vous"
+          flushTop
         />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,1fr)]">
+      <motion.div variants={stagger} initial="hidden" animate="show" className="dashboard-kpi-grid">
+        <motion.div variants={fadeUp} className="min-w-0">
+          <KpiClone title="Médecins" value={stats.total_doctors} unit="comptes" trend={`${stats.new_doctors_this_month} ce mois`} icon={HeartPulse} tone="teal" />
+        </motion.div>
+        <motion.div variants={fadeUp} className="min-w-0">
+          <KpiClone title="Dossiers en attente" value={stats.pending_doctors} unit="cas" trend={`${stats.pending_doctors}`} icon={Stethoscope} tone="green" />
+        </motion.div>
+        <motion.div variants={fadeUp} className="min-w-0">
+          <KpiClone title="Comptes validés" value={stats.validated_doctors} unit="profils" trend={`${stats.validated_doctors}`} icon={Users} tone="yellow" />
+        </motion.div>
+        <motion.div variants={fadeUp} className="min-w-0">
+          <KpiClone
+            title="Teleconsultations"
+            value={teleOverview.teleconsultations_today}
+            unit="aujourd'hui"
+            trend={`${teleOverview.in_progress_count} en cours`}
+            icon={Waves}
+            tone="pink"
+          />
+        </motion.div>
+      </motion.div>
+
+      <motion.div variants={fadeUp} initial="hidden" animate="show" className="dashboard-split-grid">
         <StatsClone data={areaData} />
-        <BmiWidget />
-      </div>
+        <PlatformSnapshot stats={stats} teleOverview={teleOverview} />
+      </motion.div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,1fr)]">
+      <motion.div
+        variants={fadeUp}
+        initial="hidden"
+        animate="show"
+        transition={{ delay: 0.08 }}
+        className="dashboard-split-grid"
+      >
         <MedicalHistoryClone rows={tableRows} />
         <ScheduleWidget teleOverview={teleOverview} />
-      </div>
+      </motion.div>
     </div>
   );
 }
@@ -167,22 +190,22 @@ function KpiClone({
   tone: 'teal' | 'green' | 'yellow' | 'pink';
 }) {
   const toneMap = {
-    teal: { iconBg: 'bg-[#E8F5F3]', iconText: 'text-[#2B8C7E]', bar: 'bg-[#2B8C7E]', chart: [4, 6, 5, 8, 7] },
-    green: { iconBg: 'bg-[#EAF8F0]', iconText: 'text-[#4CAF82]', bar: 'bg-[#4CAF82]', chart: [5, 4, 6, 5, 7] },
-    yellow: { iconBg: 'bg-[#FFF6DC]', iconText: 'text-[#E1B53F]', bar: 'bg-[#F9C846]', chart: [2, 3, 4, 3, 5] },
-    pink: { iconBg: 'bg-[#FFEAF0]', iconText: 'text-[#FF6B8A]', bar: 'bg-[#FF6B8A]', chart: [3, 3, 4, 5, 6] },
+    teal: { iconBg: 'bg-[var(--primary-light)]', iconText: 'text-[var(--primary)]', bar: 'bg-[var(--primary)]', chart: [4, 6, 5, 8, 7] },
+    green: { iconBg: 'bg-[var(--primary-light)]', iconText: 'text-[#4CAF82]', bar: 'bg-[#4CAF82]', chart: [5, 4, 6, 5, 7] },
+    yellow: { iconBg: 'bg-[#FFF6DC] dark:bg-[#3a3420]', iconText: 'text-[#E1B53F] dark:text-[#F9C846]', bar: 'bg-[#F9C846]', chart: [2, 3, 4, 3, 5] },
+    pink: { iconBg: 'bg-[#FFEAF0] dark:bg-[#3a2430]', iconText: 'text-[#FF6B8A]', bar: 'bg-[#FF6B8A]', chart: [3, 3, 4, 5, 6] },
   }[tone];
 
   return (
-    <article className="preclinic-card p-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className={`inline-flex h-7 w-7 items-center justify-center rounded-full ${toneMap.iconBg}`}>
+    <article className="preclinic-card preclinic-card-hover h-full min-w-0 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${toneMap.iconBg}`}>
             <Icon className={`h-4 w-4 ${toneMap.iconText}`} />
           </span>
-          <span className="text-sm font-semibold text-[var(--text-primary)]">{title}</span>
+          <span className="line-clamp-2 text-sm font-semibold leading-tight text-[var(--text-primary)]">{title}</span>
         </div>
-        <span className="rounded-full bg-[#FFEAF0] px-2 py-0.5 text-[10px] font-semibold text-[#E05573]">{trend}</span>
+        <span className="shrink-0 rounded-full bg-[#FFEAF0] px-2 py-0.5 text-[10px] font-semibold text-[#E05573] dark:bg-[#3a2430]">{trend}</span>
       </div>
       <p className="mt-3 text-xs text-[var(--text-secondary)]">vs mois precedent</p>
       <div className="mt-2 flex items-end justify-between">
@@ -200,33 +223,41 @@ function KpiClone({
 }
 
 function StatsClone({ data }: { data: { label: string; value: number }[] }) {
+  const chart = useChartTheme();
   return (
-    <section className="preclinic-card p-5">
+    <section className="preclinic-card flex h-full min-w-0 flex-col p-5">
       <div className="mb-4 flex items-center justify-between gap-2">
         <div>
           <h3 className="text-[20px] font-semibold text-[var(--text-primary)] xl:text-[22px]">Statistiques de votre activite</h3>
           <p className="text-sm text-[var(--text-secondary)]">
-            <span className="font-semibold text-[var(--text-primary)]">72 bpm</span> en moyenne
+            Répartition réelle des téléconsultations
           </p>
         </div>
-        <div className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
+        <div className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
           2026 <ChevronDown className="h-3.5 w-3.5" />
         </div>
       </div>
-      <div className="h-[250px]">
+      <div className="h-[220px] min-h-[200px] flex-1 sm:h-[250px]">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data}>
             <defs>
               <linearGradient id="healthGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#2B8C7E" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="#2B8C7E" stopOpacity={0} />
+                <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.35} />
+                <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid vertical={false} stroke="#EEF0F4" />
-            <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: '#B0BAC9', fontSize: 12 }} />
-            <YAxis domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fill: '#B0BAC9', fontSize: 12 }} />
-            <Tooltip />
-            <Area type="monotone" dataKey="value" stroke="#2B8C7E" strokeWidth={3} fill="url(#healthGrad)" />
+            <CartesianGrid vertical={false} stroke={chart.grid} />
+            <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: chart.tick, fontSize: 12 }} />
+            <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: chart.tick, fontSize: 12 }} />
+            <Tooltip
+              contentStyle={{
+                backgroundColor: chart.tooltipBg,
+                border: `1px solid ${chart.tooltipBorder}`,
+                borderRadius: 10,
+                color: 'var(--text-primary)',
+              }}
+            />
+            <Area type="monotone" dataKey="value" stroke="var(--primary)" strokeWidth={3} fill="url(#healthGrad)" />
           </AreaChart>
         </ResponsiveContainer>
       </div>
@@ -240,46 +271,52 @@ function MedicalHistoryClone({
   rows: Array<{ id: string; name: string; diagnosis: string; date: string; status: string; statusTone: 'success' | 'danger' }>;
 }) {
   return (
-    <section className="preclinic-card overflow-hidden">
-      <header className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
-        <h3 className="text-[20px] font-semibold text-[var(--text-primary)] xl:text-[22px]">Historique medical</h3>
-        <button type="button" className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--primary)]">Voir tout</button>
+    <section className="preclinic-card h-full min-w-0 overflow-hidden">
+      <header className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3 sm:px-5 sm:py-4">
+        <h3 className="truncate text-[16px] font-semibold text-[var(--text-primary)] sm:text-[20px] xl:text-[22px]">
+          Historique des médecins
+        </h3>
+        <button type="button" className="shrink-0 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--primary)]">
+          Voir tout
+        </button>
       </header>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px]">
+        <table className="w-full table-fixed">
           <thead>
-            <tr className="text-left text-[11px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
-              <th className="px-5 py-3">Nom du medecin</th>
-              <th className="px-5 py-3">Diagnostic</th>
-              <th className="px-5 py-3">Date</th>
-              <th className="px-5 py-3">Statut</th>
-              <th className="px-5 py-3 text-right">Actions</th>
+            <tr className="text-left text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)] sm:text-[11px]">
+              <th className="w-[38%] px-3 py-2.5 sm:px-5 sm:py-3">Nom du medecin</th>
+              <th className="w-[26%] px-2 py-2.5 sm:px-5 sm:py-3">Diagnostic</th>
+              <th className="w-[18%] px-2 py-2.5 sm:px-5 sm:py-3">Date</th>
+              <th className="w-[18%] px-2 py-2.5 pr-3 sm:px-5 sm:py-3">Statut</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.id} className="border-t border-[var(--border)] hover:bg-[#FAFBFC]">
-                <td className="px-5 py-4">
-                  <div className="flex items-center gap-2">
-                    <input type="checkbox" className="h-4 w-4 rounded border-[var(--border)]" />
-                    <span className="font-semibold text-[var(--text-primary)]">{row.name}</span>
-                  </div>
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="px-5 py-8 text-sm text-[var(--text-secondary)]">
+                  Aucun médecin à afficher pour le moment.
                 </td>
-                <td className="px-5 py-4 text-sm text-[var(--text-secondary)]">{row.diagnosis}</td>
-                <td className="px-5 py-4 text-sm text-[var(--text-secondary)]">{row.date}</td>
-                <td className="px-5 py-4">
-                  <span className={`rounded-full px-2 py-1 text-xs font-semibold ${row.statusTone === 'success' ? 'bg-[#E8F5F3] text-[#2B8C7E]' : 'bg-[#FFEAF0] text-[#E05573]'}`}>
+              </tr>
+            ) : (
+              rows.map((row) => (
+              <tr key={row.id} className="preclinic-row-hover border-t border-[var(--border)]">
+                <td className="truncate px-3 py-3 text-sm font-semibold text-[var(--text-primary)] sm:px-5 sm:py-4">
+                  {row.name}
+                </td>
+                <td className="truncate px-2 py-3 text-xs text-[var(--text-secondary)] sm:px-5 sm:py-4 sm:text-sm">
+                  {row.diagnosis}
+                </td>
+                <td className="whitespace-nowrap px-2 py-3 text-xs text-[var(--text-secondary)] sm:px-5 sm:py-4 sm:text-sm">
+                  {row.date}
+                </td>
+                <td className="px-2 py-3 pr-3 sm:px-5 sm:py-4">
+                  <span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-semibold sm:text-xs ${row.statusTone === 'success' ? 'bg-[var(--primary-light)] text-[var(--primary)]' : 'bg-[#FFEAF0] text-[#E05573]'}`}>
                     {row.status}
                   </span>
                 </td>
-                <td className="px-5 py-4">
-                  <div className="flex justify-end gap-2 text-[var(--text-secondary)]">
-                    <CheckSquare className="h-4 w-4" />
-                    <CalendarDays className="h-4 w-4" />
-                  </div>
-                </td>
               </tr>
-            ))}
+            ))
+            )}
           </tbody>
         </table>
       </div>
@@ -287,25 +324,33 @@ function MedicalHistoryClone({
   );
 }
 
-function BmiWidget() {
+function PlatformSnapshot({
+  stats,
+  teleOverview,
+}: {
+  stats: AdminPlatformStats;
+  teleOverview: AdminTeleconsultationOverview;
+}) {
   return (
-    <section className="preclinic-card p-6">
-      <h3 className="text-[20px] font-semibold text-[var(--text-primary)] xl:text-[22px]">Indice de masse corporelle</h3>
-      <div className="mt-6 grid grid-cols-4 text-center text-xs text-[var(--text-secondary)]">
-        <span>76</span>
-        <span>68 kg</span>
-        <span>70</span>
-        <span>168 cm</span>
-      </div>
-      <div className="relative mt-7 h-3 rounded-full bg-[#f2f4f8]">
-        <div className="absolute left-[8%] top-0 h-3 w-[25%] rounded-full bg-[#ff6b8a]/40" />
-        <div className="absolute left-[33%] top-0 h-3 w-[34%] rounded-full bg-[#2b8c7e]" />
-        <div className="absolute left-[67%] top-0 h-3 w-[25%] rounded-full bg-[#f9c846]/60" />
-      </div>
-      <div className="mt-3 flex justify-between text-[11px] text-[var(--text-muted)]">
-        <span>Sous-poids</span>
-        <span>Normal (45.5)</span>
-        <span>Surpoids</span>
+    <section className="preclinic-card flex h-full min-w-0 flex-col justify-center p-6">
+      <h3 className="text-[20px] font-semibold text-[var(--text-primary)] xl:text-[22px]">Plateforme</h3>
+      <div className="mt-6 grid grid-cols-2 gap-4 text-sm">
+        <div>
+          <p className="text-[var(--text-secondary)]">Patients</p>
+          <p className="text-2xl font-bold text-[var(--text-primary)]">{stats.total_patients}</p>
+        </div>
+        <div>
+          <p className="text-[var(--text-secondary)]">Consultations</p>
+          <p className="text-2xl font-bold text-[var(--text-primary)]">{stats.total_consultations}</p>
+        </div>
+        <div>
+          <p className="text-[var(--text-secondary)]">Téléconsultations</p>
+          <p className="text-2xl font-bold text-[var(--text-primary)]">{teleOverview.teleconsultations_total}</p>
+        </div>
+        <div>
+          <p className="text-[var(--text-secondary)]">Durée moyenne</p>
+          <p className="text-2xl font-bold text-[var(--text-primary)]">{Math.round(teleOverview.avg_duration_minutes)} min</p>
+        </div>
       </div>
     </section>
   );
@@ -325,7 +370,7 @@ function ScheduleWidget({ teleOverview }: { teleOverview: AdminTeleconsultationO
   }
 
   return (
-    <section className="preclinic-card p-5">
+    <section className="preclinic-card flex h-full min-w-0 flex-col p-5">
       <div className="mb-4 flex items-center justify-between">
         <h3 className="text-[20px] font-semibold text-[var(--text-primary)] xl:text-[22px]">Planning teleconsultation</h3>
         <span className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
@@ -354,7 +399,7 @@ function ScheduleWidget({ teleOverview }: { teleOverview: AdminTeleconsultationO
       </div>
       <div className="mt-4 space-y-2 border-t border-[var(--border)] pt-4">
         {teleOverview.upcoming.slice(0, 3).map((item) => (
-          <div key={item.id} className="rounded-xl border border-[var(--border)] bg-[#FBFCFD] px-3 py-2">
+          <div key={item.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2">
             <p className="text-xs font-semibold text-[var(--text-primary)]">
               {item.patient_name} • {format(new Date(item.date), 'dd/MM HH:mm')}
             </p>

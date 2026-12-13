@@ -59,6 +59,10 @@ class AppointmentCreate(BaseModel):
     type: str = "consultation"
     location: Optional[str] = None
     notes: Optional[str] = None
+    priority: Optional[str] = "medium"
+    requesting_facility: Optional[str] = None
+    exams_notes: Optional[str] = None
+    doctor_id: Optional[UUID] = None  # ignoré : le propriétaire est toujours l'utilisateur connecté
 
 
 class AppointmentUpdate(BaseModel):
@@ -71,6 +75,10 @@ class AppointmentUpdate(BaseModel):
     location: Optional[str] = None
     notes: Optional[str] = None
     status: Optional[str] = None
+    priority: Optional[str] = None
+    ai_summary: Optional[str] = None
+    ai_prediagnosis: Optional[str] = None
+    exams_notes: Optional[str] = None
 
 
 class AppointmentResponse(BaseModel):
@@ -86,6 +94,13 @@ class AppointmentResponse(BaseModel):
     location: Optional[str] = None
     notes: Optional[str] = None
     status: str
+    priority: str = "medium"
+    requesting_facility: Optional[str] = None
+    requesting_doctor_id: Optional[UUID] = None
+    ai_summary: Optional[str] = None
+    ai_prediagnosis: Optional[str] = None
+    ai_prediction: Optional[dict] = None
+    exams_notes: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 

@@ -96,3 +96,21 @@ class DashboardOverview(BaseModel):
     recent_consultations: List[RecentConsultation]
     upcoming_appointments: List[UpcomingAppointment]
     charts: DashboardChartsData
+
+
+class DoctorPaymentItem(BaseModel):
+    id: UUID
+    date: datetime
+    patient_name: str
+    ref: Optional[str] = None
+    method: str
+    amount: float
+    currency: str = "XAF"
+    status: str
+
+
+class DoctorPaymentsOverview(BaseModel):
+    total_paid: float
+    pending_amount: float
+    count: int
+    items: List[DoctorPaymentItem]

@@ -1,10 +1,10 @@
-import React from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Video, MoreHorizontal, Download } from 'lucide-react';
+import { ArrowLeft, Video, MoreHorizontal, Phone, Mail, MapPin, Activity, ShieldAlert } from 'lucide-react';
 import { ROUTES } from '@/constants/routes';
-import { mockPatients } from '@/mocks/patients.mock';
-import { getInitials } from '@/lib/utils';
+import { fetchDoctorPatient } from '@/services/api/patients';
 import { Patient } from '@/types';
+import { getInitials } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,38 +15,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { AISummaryCard } from './components/AISummaryCard';
 import { MedicalRecordTab } from './components/MedicalRecordTab';
 import { HistoryTab } from './components/HistoryTab';
 import { DocumentsTab } from './components/DocumentsTab';
-import { cn } from '@/lib/utils';
-
-interface LabResultItem {
-  id: string;
-  date: string;
-  type: string;
-  value: string;
-  reference: string;
-  status: 'normal' | 'abnormal';
-}
-
-const mockLabResults: LabResultItem[] = [
-  { id: '1', date: '2025-02-05', type: 'Glycémie à jeun', value: '6.2 mmol/L', reference: '4.0 - 6.1', status: 'abnormal' },
-  { id: '2', date: '2025-02-05', type: 'Cholestérol total', value: '5.1 mmol/L', reference: '< 5.2', status: 'normal' },
-  { id: '3', date: '2025-02-05', type: 'HDL cholestérol', value: '1.2 mmol/L', reference: '> 1.0', status: 'normal' },
-  { id: '4', date: '2025-02-05', type: 'LDL cholestérol', value: '3.0 mmol/L', reference: '< 3.4', status: 'normal' },
-  { id: '5', date: '2025-02-05', type: 'Créatinine', value: '85 µmol/L', reference: '60 - 110', status: 'normal' },
-  { id: '6', date: '2025-02-05', type: 'HbA1c', value: '6.8%', reference: '< 7.0', status: 'normal' },
-];
 
 const statusConfig = {
   active: { label: 'Actif', className: 'bg-success-500 text-white' },
@@ -57,15 +29,39 @@ const statusConfig = {
 export function PatientDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [patient, setPatient] = useState<Patient | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const patient = mockPatients.find((p) => p.id === id);
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    void (async () => {
+      setLoading(true);
+      try {
+        const data = await fetchDoctorPatient(id);
+        if (active) setPatient(data);
+      } catch {
+        if (active) setError('Impossible de charger ce dossier patient.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
-  if (!patient) {
+  if (loading) {
+    return <p className="py-16 text-center text-sm text-[var(--text-secondary)]">Chargement du dossier...</p>;
+  }
+
+  if (error || !patient) {
     return (
       <div className="flex flex-col items-center justify-center rounded-lg border border-gray-200 bg-white p-16 text-center">
         <h2 className="text-xl font-semibold text-gray-900">Patient non trouvé</h2>
         <p className="mt-2 text-gray-500">
-          Le patient demandé n'existe pas ou a été archivé.
+          Le patient demandé n'existe pas dans la base, ou l'accès est refusé.
         </p>
         <Button
           variant="outline"
@@ -111,7 +107,6 @@ export function PatientDetailPage() {
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               <Badge variant="outline">Groupe sanguin: {patient.bloodGroup}</Badge>
-              <Badge variant="outline">N° SS: {patient.insuranceNumber}</Badge>
               <Badge className={status.className}>{status.label}</Badge>
             </div>
           </div>
@@ -143,8 +138,38 @@ export function PatientDetailPage() {
         </div>
       </div>
 
-      {/* AI Summary */}
-      <AISummaryCard patient={patient} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="border-slate-200">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Activity className="h-4 w-4 text-[var(--primary)]" />
+              Informations cliniques clés
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <p><span className="font-semibold text-slate-700">Dernière visite:</span> {patient.lastVisit}</p>
+            <p><span className="font-semibold text-slate-700">Prochain RDV:</span> {patient.nextAppointment ?? 'Non planifié'}</p>
+            <p><span className="font-semibold text-slate-700">Tension:</span> {patient.vitalSigns.bloodPressure}</p>
+            <p><span className="font-semibold text-slate-700">Fréquence cardiaque:</span> {patient.vitalSigns.heartRate} bpm</p>
+            <p><span className="font-semibold text-slate-700">Saturation O2:</span> {patient.vitalSigns.oxygenSaturation}%</p>
+          </CardContent>
+        </Card>
+        <Card className="border-slate-200">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlert className="h-4 w-4 text-[var(--primary)]" />
+              Contact et facteurs de risque
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <p className="flex items-center gap-2"><Phone className="h-3.5 w-3.5 text-slate-400" /> {patient.phone}</p>
+            <p className="flex items-center gap-2"><Mail className="h-3.5 w-3.5 text-slate-400" /> {patient.email}</p>
+            <p className="flex items-center gap-2"><MapPin className="h-3.5 w-3.5 text-slate-400" /> {patient.address}</p>
+            <p><span className="font-semibold text-slate-700">Contact d'urgence:</span> {patient.emergencyContact.name} ({patient.emergencyContact.relation}) - {patient.emergencyContact.phone}</p>
+            <p><span className="font-semibold text-slate-700">Allergies:</span> {patient.allergies.length > 0 ? patient.allergies.join(', ') : 'Aucune connue'}</p>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Tabs */}
       <Tabs defaultValue="summary" className="w-full">
@@ -152,8 +177,6 @@ export function PatientDetailPage() {
           <TabsTrigger value="summary">Résumé</TabsTrigger>
           <TabsTrigger value="history">Historique</TabsTrigger>
           <TabsTrigger value="documents">Documents</TabsTrigger>
-          <TabsTrigger value="prescriptions">Prescriptions</TabsTrigger>
-          <TabsTrigger value="lab">Résultats Labo</TabsTrigger>
         </TabsList>
         <TabsContent value="summary" className="mt-6">
           <MedicalRecordTab patient={patient} />
@@ -163,74 +186,6 @@ export function PatientDetailPage() {
         </TabsContent>
         <TabsContent value="documents" className="mt-6">
           <DocumentsTab />
-        </TabsContent>
-        <TabsContent value="prescriptions" className="mt-6">
-          <div className="space-y-4">
-            {patient.currentMedications.length > 0 ? (
-              patient.currentMedications.map((med, idx) => (
-                <Card key={idx}>
-                  <CardHeader className="pb-2">
-                    <div className="flex items-start justify-between">
-                      <CardTitle className="text-lg">{med.name}</CardTitle>
-                      <Badge variant="success">Active</Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    <p className="text-sm text-gray-600">
-                      Posologie: {med.dosage} • {med.frequency}
-                    </p>
-                    <p className="text-sm text-gray-500">
-                      Prescrit par {med.prescribedBy} • Début: {med.startDate}
-                    </p>
-                    <Button variant="outline" size="sm" className="mt-2">
-                      <Download className="mr-2 h-4 w-4" />
-                      Télécharger ordonnance
-                    </Button>
-                  </CardContent>
-                </Card>
-              ))
-            ) : (
-              <p className="text-gray-500">Aucune prescription active</p>
-            )}
-          </div>
-        </TabsContent>
-        <TabsContent value="lab" className="mt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Résultats de laboratoire</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Analyse</TableHead>
-                    <TableHead>Valeur</TableHead>
-                    <TableHead>Référence</TableHead>
-                    <TableHead>Statut</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {mockLabResults.map((result) => (
-                    <TableRow key={result.id}>
-                      <TableCell>{result.date}</TableCell>
-                      <TableCell>{result.type}</TableCell>
-                      <TableCell>{result.value}</TableCell>
-                      <TableCell>{result.reference}</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={result.status === 'normal' ? 'success' : 'destructive'}
-                          className="text-xs"
-                        >
-                          {result.status === 'normal' ? 'Normal' : 'Anormal'}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
         </TabsContent>
       </Tabs>
     </div>

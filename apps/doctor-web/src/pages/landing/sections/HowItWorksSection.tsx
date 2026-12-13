@@ -5,23 +5,23 @@ const steps = [
   {
     icon: UserPlus,
     number: '01',
-    title: 'Créez votre compte',
+    title: 'Le patient arrive à l’hôpital',
     description:
-      'Inscription rapide en 2 minutes. Renseignez vos informations et votre historique médical.',
+      'Le médecin généraliste ou l’infirmier ouvre / complète le dossier et estime qu’un avis spécialiste est nécessaire.',
   },
   {
     icon: Search,
     number: '02',
-    title: 'Choisissez votre médecin',
+    title: 'Réservation priorisée',
     description:
-      'Parcourez nos spécialistes certifiés. Consultez les avis et disponibilités en temps réel.',
+      'L’établissement réserve un spécialiste, fixe le degré d’urgence et joint examens + carnet médical.',
   },
   {
     icon: Video,
     number: '03',
-    title: 'Consultez en ligne',
+    title: 'Avis spécialiste en visio',
     description:
-      "Démarrez votre vidéoconsultation sécurisée. Recevez ordonnance et résumé IA automatiquement.",
+      'Le spécialiste consulte le résumé IA, confirme le créneau et réalise la téléconsultation sécurisée.',
   },
 ];
 
@@ -61,8 +61,8 @@ export function HowItWorksSection() {
             <span className="text-primary-600">simples</span>
           </h2>
           <p className="mt-5 text-lg leading-relaxed text-gray-600">
-            Accédez à une consultation médicale en ligne en quelques minutes
-            seulement.
+            Du centre de santé au spécialiste : un parcours clair pour un avis
+            médical à distance, sans application patient grand public.
           </p>
         </motion.div>
 

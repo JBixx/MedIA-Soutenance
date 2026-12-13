@@ -91,19 +91,26 @@ function ToastContainer() {
   );
 }
 
+/**
+ * Les fonctions retournées sont stables (même référence à chaque rendu) : elles peuvent
+ * figurer sans risque dans les dépendances d'un useEffect / useCallback.
+ */
 function useToast() {
   const addToast = useToastStore((state) => state.addToast);
-  return {
-    toast: addToast,
-    success: (message: string, duration?: number) =>
-      addToast({ type: 'success', message, duration }),
-    error: (message: string, duration?: number) =>
-      addToast({ type: 'error', message, duration }),
-    warning: (message: string, duration?: number) =>
-      addToast({ type: 'warning', message, duration }),
-    info: (message: string, duration?: number) =>
-      addToast({ type: 'info', message, duration }),
-  };
+  return React.useMemo(
+    () => ({
+      toast: addToast,
+      success: (message: string, duration?: number) =>
+        addToast({ type: 'success', message, duration }),
+      error: (message: string, duration?: number) =>
+        addToast({ type: 'error', message, duration }),
+      warning: (message: string, duration?: number) =>
+        addToast({ type: 'warning', message, duration }),
+      info: (message: string, duration?: number) =>
+        addToast({ type: 'info', message, duration }),
+    }),
+    [addToast]
+  );
 }
 
 export { Toast, ToastContainer, useToast };

@@ -1,30 +1,14 @@
-import { LandingNavbar, Footer } from '@/components/layout';
-import {
-  HeroSection,
-  FeaturesSection,
-  ServicesSection,
-  HowItWorksSection,
-  PricingSection,
-  StatsSection,
-  TestimonialsSection,
-  CTASection,
-} from '@/pages/landing/sections';
+import { LandingNavbar } from '@/components/layout';
+import { HeroSection, LandingFooter } from '@/pages/landing/sections';
 
 export function LandingPage() {
   return (
-    <div className="scroll-smooth overflow-x-hidden">
+    <div className="flex min-h-screen flex-col overflow-x-hidden bg-white">
       <LandingNavbar />
-      <main>
+      <main className="flex-1">
         <HeroSection />
-        <FeaturesSection />
-        <ServicesSection />
-        <HowItWorksSection />
-        <PricingSection />
-        <StatsSection />
-        <TestimonialsSection />
-        <CTASection />
       </main>
-      <Footer />
+      <LandingFooter />
     </div>
   );
 }

@@ -1,16 +1,16 @@
-import { useState, type ComponentType } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Circle,
   Mail,
   Menu,
-  Bell,
   Search,
   User,
   Settings,
   HelpCircle,
   LogOut,
   ChevronDown,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -24,8 +24,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useAuthStore } from '@/store/authStore';
+import { useThemeStore } from '@/store/themeStore';
 import { getInitials } from '@/lib/utils';
 import { ROUTES } from '@/constants/routes';
+import { NotificationBell } from './NotificationBell';
 
 interface TopBarProps {
   title?: string;
@@ -35,50 +37,74 @@ interface TopBarProps {
 
 export function TopBar({ title, breadcrumb, onMenuClick }: TopBarProps) {
   const [searchQuery, setSearchQuery] = useState('');
-  const { unreadCount } = useNotificationStore();
+  const unreadMessages = useNotificationStore((s) => s.unreadMessages);
   const { user, logout } = useAuthStore();
+  const { isDark, toggleDark } = useThemeStore();
   const profileRoute = user?.role === 'admin' ? ROUTES.ADMIN_ACCOUNT : ROUTES.SETTINGS;
+  const showInbox = user?.role === 'doctor' || user?.role === 'hospital';
+  const messagesRoute = user?.role === 'hospital' ? ROUTES.HOSPITAL_MESSAGES : ROUTES.MESSAGES;
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-4 border-b border-[var(--border)] bg-white px-4 lg:px-6">
-      <div className="flex min-w-0 flex-1 items-center gap-4">
-        <button
-          type="button"
-          onClick={onMenuClick}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary)] lg:hidden"
-          aria-label="Ouvrir le menu"
-        >
-          <Menu className="h-6 w-6" />
-        </button>
+    <header className="relative sticky top-0 z-30 flex h-[72px] shrink-0 items-center gap-3 border-b border-[var(--border)] bg-[var(--bg-card)] px-4 lg:px-6">
+      <button
+        type="button"
+        onClick={onMenuClick}
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary)] lg:hidden"
+        aria-label="Ouvrir le menu"
+      >
+        <Menu className="h-6 w-6" />
+      </button>
 
-        <div className="relative hidden w-[320px] max-w-full md:block">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+      <div className="relative min-w-0 max-w-md flex-1 xl:hidden">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+        <Input
+          type="search"
+          placeholder="Search here..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="h-10 rounded-full border-none bg-[var(--bg-main)] pl-9 text-sm shadow-none placeholder:text-[var(--text-muted)]"
+        />
+      </div>
+
+      <div className="pointer-events-none absolute inset-x-0 hidden justify-center xl:flex">
+        <div className="pointer-events-auto relative w-full max-w-[380px] px-4">
+          <Search className="absolute left-8 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
           <Input
             type="search"
             placeholder="Search here..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-10 rounded-full border-none bg-[#F4F6F9] pl-10 text-sm shadow-none placeholder:text-[var(--text-muted)] focus-visible:ring-1 focus-visible:ring-[var(--primary)]"
+            className="h-11 rounded-full border-none bg-[var(--bg-main)] pl-11 text-sm shadow-none placeholder:text-[var(--text-muted)] focus-visible:ring-1 focus-visible:ring-[var(--primary)]"
           />
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
-        <IconCircleButton icon={Settings} label="Paramètres rapides" />
-        <IconCircleButton icon={Mail} label="Messages" badge />
-
+      <div className="relative z-10 ml-auto flex items-center gap-1.5 sm:gap-2">
         <button
           type="button"
+          onClick={toggleDark}
           className="relative flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--primary-light)] hover:text-[var(--primary)]"
-          aria-label="Notifications"
+          aria-label={isDark ? 'Activer le mode clair' : 'Activer le mode sombre'}
         >
-          <Bell className="h-5 w-5" />
-          {unreadCount > 0 && (
-            <span className="badge-notification absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ff5f7a] px-1 text-[10px] font-medium text-white">
-              {unreadCount > 99 ? '99+' : unreadCount}
-            </span>
-          )}
+          {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
         </button>
+        {showInbox && (
+          <>
+            <Link
+              to={messagesRoute}
+              className="relative flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--primary-light)] hover:text-[var(--primary)]"
+              aria-label={unreadMessages > 0 ? `Messages (${unreadMessages} non lus)` : 'Messages'}
+            >
+              <Mail className="h-5 w-5" />
+              {unreadMessages > 0 && (
+                <span className="badge-notification absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ff5f7a] px-1 text-[10px] font-medium text-white">
+                  {unreadMessages > 99 ? '99+' : unreadMessages}
+                </span>
+              )}
+            </Link>
+            <NotificationBell />
+          </>
+        )}
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -92,12 +118,12 @@ export function TopBar({ title, breadcrumb, onMenuClick }: TopBarProps) {
                   {user ? getInitials(user.firstName, user.lastName) : 'DR'}
                 </AvatarFallback>
               </Avatar>
-              <div className="hidden text-left md:block">
+              <div className="hidden text-left lg:block">
                 <p className="text-sm font-semibold text-[var(--text-primary)]">
                   {user?.firstName} {user?.lastName}
                 </p>
                 <p className="text-[11px] text-[var(--text-secondary)]">
-                  {user?.role === 'admin' ? 'Admin' : 'Médecin'}
+                  {user?.role === 'admin' ? 'Admin' : user?.role === 'hospital' ? 'Établissement' : 'Médecin'}
                 </p>
               </div>
               <ChevronDown className="h-4 w-4 text-[var(--text-secondary)]" />
@@ -165,26 +191,5 @@ export function TopBar({ title, breadcrumb, onMenuClick }: TopBarProps) {
         </div>
       )}
     </header>
-  );
-}
-
-function IconCircleButton({
-  icon: Icon,
-  label,
-  badge = false,
-}: {
-  icon: ComponentType<{ className?: string }>;
-  label: string;
-  badge?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      className="relative flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--primary-light)] hover:text-[var(--primary)]"
-    >
-      <Icon className="h-5 w-5" />
-      {badge && <Circle className="badge-notification absolute right-2 top-2 h-2 w-2 fill-[#ff5f7a] text-[#ff5f7a]" />}
-    </button>
   );
 }

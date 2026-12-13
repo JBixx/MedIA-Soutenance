@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Send,
-  CheckCircle2,
   User,
   Mail,
   Phone,
@@ -16,14 +15,17 @@ import {
   Lock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useToast } from '@/components/ui/toast';
+import { submitContactRequest } from '@/services/api/contact';
 
 const bulletPoints = [
-  { icon: Zap, text: 'Consultation en moins de 10 min' },
-  { icon: Shield, text: 'IA médicale intégrée et certifiée' },
-  { icon: Lock, text: 'Données 100% sécurisées et confidentielles' },
+  { icon: Zap, text: 'Réservation spécialiste avec priorité médicale' },
+  { icon: Shield, text: 'Résumé IA + pré-diagnostic pour le spécialiste' },
+  { icon: Lock, text: 'Données hospitalières sécurisées et confidentielles' },
 ];
 
 export function CTASection() {
+  const { success, error } = useToast();
   const [form, setForm] = useState({
     firstName: '',
     lastName: '',
@@ -32,14 +34,38 @@ export function CTASection() {
     subject: '',
     message: '',
   });
-  const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const updateField = (field: string, value: string) =>
     setForm((prev) => ({ ...prev, [field]: value }));
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const resetForm = () =>
+    setForm({ firstName: '', lastName: '', email: '', phone: '', subject: '', message: '' });
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (form.email && form.firstName && form.message) setSubmitted(true);
+    if (!form.email || !form.firstName || !form.message || !form.subject) {
+      error('Veuillez compléter les champs obligatoires.');
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      await submitContactRequest({
+        first_name: form.firstName.trim(),
+        last_name: form.lastName.trim() || undefined,
+        email: form.email.trim(),
+        phone: form.phone.trim() || undefined,
+        subject: form.subject,
+        message: form.message.trim(),
+      });
+      success('Message envoyé avec succès. Notre équipe vous répond rapidement.');
+      resetForm();
+    } catch {
+      error("Impossible d'envoyer le message pour le moment. Réessayez dans quelques minutes.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const inputCls =
@@ -67,7 +93,34 @@ export function CTASection() {
       />
 
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        {/* Header */}
+        {/* Independent conversion CTA */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-30px' }}
+          transition={{ duration: 0.5 }}
+          className="mb-12 rounded-3xl border border-white/10 bg-white/[0.06] p-8 text-center backdrop-blur-md lg:p-10"
+        >
+          <h2 className="font-display text-3xl font-extrabold text-white sm:text-4xl">
+            Prêt à connecter votre
+            <span className="block bg-gradient-to-r from-cyan-300 to-blue-300 bg-clip-text text-transparent">
+              établissement ?
+            </span>
+          </h2>
+          <p className="mx-auto mt-4 max-w-2xl text-base text-white/65">
+            Spécialistes : inscrivez-vous. Centres de santé : contactez-nous pour
+            activer l’espace hôpital et démarrer les demandes priorisées.
+          </p>
+          <Button
+            type="button"
+            onClick={() => document.getElementById('contact-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="mt-7 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 px-8 py-3.5 font-bold text-white shadow-lg shadow-blue-500/25 transition-all hover:from-cyan-500 hover:to-blue-600"
+          >
+            Nous contacter maintenant
+          </Button>
+        </motion.div>
+
+        {/* Contact header */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -79,15 +132,11 @@ export function CTASection() {
             Contactez-nous
           </span>
           <h2 className="mt-4 font-display text-3xl font-extrabold text-white sm:text-4xl lg:text-5xl">
-            Prêt à commencer votre
-            <br />
-            <span className="bg-gradient-to-r from-cyan-300 to-blue-300 bg-clip-text text-transparent">
-              téléconsultation ?
-            </span>
+            Contact & accompagnement
           </h2>
           <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-white/60">
-            Rejoignez les patients et médecins congolais qui font confiance à MedIA Care.
-            Remplissez le formulaire et notre équipe vous contactera rapidement.
+            Une question sur la plateforme, un besoin de support ou une demande de partenariat ?
+            Notre équipe vous répond rapidement.
           </p>
         </motion.div>
 
@@ -132,8 +181,8 @@ export function CTASection() {
             {/* Trust numbers */}
             <div className="mt-12 flex gap-12 border-t border-white/10 pt-8">
               {[
-                { n: '5K+', label: 'Patients' },
-                { n: '120+', label: 'Médecins' },
+                { n: '80+', label: 'Établissements' },
+                { n: '120+', label: 'Spécialistes' },
                 { n: '4.8/5', label: 'Note' },
               ].map(({ n, label }) => (
                 <div key={label}>
@@ -151,9 +200,7 @@ export function CTASection() {
             viewport={{ once: true }}
             transition={{ duration: 0.5, delay: 0.1 }}
           >
-            <div className="rounded-3xl bg-white/[0.07] p-8 ring-1 ring-white/15 backdrop-blur-md lg:p-10">
-              {!submitted ? (
-                <>
+            <div id="contact-form" className="rounded-3xl bg-white/[0.07] p-8 ring-1 ring-white/15 backdrop-blur-md lg:p-10">
                   <h3 className="text-xl font-bold text-white">
                     Envoyez-nous un message
                   </h3>
@@ -240,41 +287,17 @@ export function CTASection() {
 
                     <Button
                       type="submit"
+                      disabled={isSubmitting}
                       className="mt-2 w-full gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/25 transition-all hover:from-cyan-500 hover:to-blue-600 hover:shadow-xl"
                     >
                       <Send className="h-4 w-4" />
-                      Envoyer le message
+                      {isSubmitting ? 'Envoi en cours...' : 'Envoyer le message'}
                     </Button>
 
                     <p className="text-center text-[11px] text-white/30">
                       En soumettant, vous acceptez notre politique de confidentialité.
                     </p>
                   </form>
-                </>
-              ) : (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className="flex flex-col items-center py-14 text-center"
-                >
-                  <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/20">
-                    <CheckCircle2 className="h-8 w-8 text-emerald-400" />
-                  </div>
-                  <h3 className="text-xl font-bold text-white">Message envoyé !</h3>
-                  <p className="mt-2 max-w-xs text-sm text-white/50">
-                    Merci pour votre message. Notre équipe vous répondra dans les plus brefs délais.
-                  </p>
-                  <button
-                    onClick={() => {
-                      setSubmitted(false);
-                      setForm({ firstName: '', lastName: '', email: '', phone: '', subject: '', message: '' });
-                    }}
-                    className="mt-8 rounded-lg bg-white/10 px-5 py-2 text-sm font-semibold text-white ring-1 ring-white/15 transition-colors hover:bg-white/20"
-                  >
-                    Envoyer un autre message
-                  </button>
-                </motion.div>
-              )}
             </div>
           </motion.div>
         </div>

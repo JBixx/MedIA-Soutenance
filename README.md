@@ -65,6 +65,57 @@ npm run dev:emergency
 | `npm run lint`          | Lint de tous les workspaces          |
 | `npm run type-check`   | Vérification TypeScript              |
 
+## Partager l'application en ligne (ngrok)
+
+Une seule adresse publique sert les deux espaces :
+
+| Espace              | Adresse                                   |
+| ------------------- | ----------------------------------------- |
+| Médecin / admin     | `https://<sous-domaine>.ngrok-free.dev/`  |
+| Hôpital             | `https://<sous-domaine>.ngrok-free.dev/etablissement` |
+
+```bash
+# Une seule fois : authentifier ngrok (jeton sur https://dashboard.ngrok.com)
+ngrok config add-authtoken <votre-jeton>
+
+# Puis, à chaque partage (build de production + API + tunnel) :
+npm run share          # recommandé
+npm run share:dev      # variante avec le serveur de développement
+```
+
+- La commande refuse de démarrer tant que le compte administrateur utilise le mot de passe par défaut.
+- L'adresse change à chaque lancement (offre gratuite). Pour une adresse fixe : `NGROK_DOMAIN=mon-domaine.ngrok-free.dev npm run share`.
+- Un navigateur ne garde qu'une session : utilisez une fenêtre privée pour tester médecin et hôpital en parallèle.
+- La visio fonctionne en ligne (HTTPS fourni par ngrok).
+
+### Visio entre réseaux différents (relais TURN)
+
+La vidéo passe directement d'un navigateur à l'autre. Sur un même réseau (ou avec des réseaux « ouverts »)
+cela suffit ; entre une 4G, une box et un réseau d'hôpital filtré, il faut un **relais TURN**, sinon chacun
+voit la salle et le chat mais pas l'image de l'autre (un bandeau l'indique alors dans la visio).
+
+1. Créez une clé TURN gratuite : Cloudflare Dashboard → **Realtime** → **TURN Server** → *Create*.
+2. Renseignez `CLOUDFLARE_TURN_KEY_ID` et `CLOUDFLARE_TURN_API_TOKEN` dans `backend/.env`, puis redémarrez l'API.
+3. Vérifiez : `GET /api/v1/teleconsultation/ice-servers` doit renvoyer `"relay": true`.
+
+Autres options (coturn auto-hébergé, Metered) : voir `backend/.env.example`.
+
+## Accueil d'un nouveau médecin
+
+1. L'admin valide la candidature → e-mail avec un mot de passe temporaire (si l'e-mail échoue, le mot de passe
+   s'affiche dans la fiche du médecin pour être transmis manuellement).
+2. Première connexion → changement de mot de passe imposé.
+3. Le médecin télécharge son **contrat pré-rempli**, le signe et le dépose (`/doctor/contrat`, PDF/JPG/PNG, 5 Mo).
+4. L'admin est prévenu par e-mail, télécharge le contrat dans la fiche du médecin et le **valide** ou demande
+   un nouveau dépôt avec un motif. Les contrats sont stockés hors du dossier public (`private_uploads/`).
+
+## IA de pré-analyse
+
+Par défaut, la pré-analyse (triage, hypothèses, examens suggérés) est **simulée** par un moteur à règles
+(`backend/app/modules/ai/simulation.py`). Pour brancher un modèle entraîné, renseignez dans `backend/.env` :
+`AI_PROVIDER=http`, `AI_PREDICTION_URL`, `AI_API_KEY`. Le format d'échange est décrit dans
+`backend/app/modules/ai/schemas.py` ; en cas d'indisponibilité de l'API, la simulation prend le relais.
+
 ## Identifiants de test
 
 | Rôle     | Email                      | Mot de passe    |
@@ -77,3 +128,31 @@ npm run dev:emergency
 - **Backend** : FastAPI, SQLAlchemy, PostgreSQL
 - **Mobile** : React Native (à venir)
 - **IA** : Intégration d'assistants IA pour aide au diagnostic
+
+## Déploiement (production)
+
+| Élément | Hébergeur | Configuration |
+|---|---|---|
+| API FastAPI | Render (`render.yaml`, dossier `backend/`) | `DATABASE_URL`, `CORS_ORIGINS`, `FRONTEND_URL`, `SECRET_KEY` |
+| Base PostgreSQL | Supabase | chaîne du **pooler** (Supavisor, IPv4) avec `sslmode=require` |
+| Frontend | Vercel (`apps/doctor-web/vercel.json`) | `VITE_API_BASE_URL=https://<backend>.onrender.com/api/v1` |
+| Modèle IA | Render (`https://media-care-api.onrender.com`) | `AI_PROVIDER=medai`, `AI_PREDICTION_URL` |
+
+Le schéma de la base est créé au démarrage de l'API (SQLAlchemy `create_all` + `ensure_v2_schema`).
+
+### Pré-analyse IA
+
+`backend/app/modules/ai/medai.py` convertit le dossier saisi (texte libre, constantes, examens,
+antécédents) en `DossierPatient` attendu par `POST /prediagnostic`, puis transforme le top 3 du
+modèle en hypothèses, triage, examens suggérés et variables influentes. Les valeurs par défaut
+appliquées (âge, sexe, zone…) sont affichées au médecin. Si le modèle ne répond pas, la simulation
+à règles prend le relais (badge « Simulation ») et l'analyse est refaite à la consultation suivante.
+
+### CI/CD (GitHub Actions)
+
+- `ci.yml` : tests backend + démarrage réel sur PostgreSQL, contrat de l'API IA, lint + build frontend.
+- `deploy.yml` (push sur `master`) : CI, puis déploiement Render (deploy hook) et Vercel (CLI),
+  puis `scripts/smoke-test.sh` contre la production.
+
+Secrets : `RENDER_DEPLOY_HOOK_URL`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`
+(facultatifs : `SMOKE_EMAIL`, `SMOKE_PASSWORD`). Variables : `BACKEND_URL`, `FRONTEND_URL`.

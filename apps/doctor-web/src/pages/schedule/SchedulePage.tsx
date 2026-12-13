@@ -1,25 +1,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
+  CalendarCheck,
+  CalendarDays,
+  CalendarPlus,
+  Check,
   ChevronLeft,
   ChevronRight,
-  Plus,
-  Check,
   Clock,
+  Copy,
+  Edit3,
+  Hourglass,
+  MapPin,
+  Phone,
+  Plus,
+  Search,
+  Settings2,
+  Trash2,
   User,
   Video,
-  MapPin,
-  Copy,
-  Phone,
-  Trash2,
-  Edit3,
   X,
-  Calendar as CalendarIcon,
-  Search,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/components/ui/toast';
+import { getApiErrorMessage } from '@/services/api/auth';
+import { parseAvailableDays } from '@/utils/availableDays';
+import { fetchDoctorBilling, STATUS_LABEL as PAYMENT_STATUS_LABEL, type DoctorPaymentRow } from '@/services/api/billing';
 import {
   createAppointment,
   deleteAppointment as deleteAppointmentApi,
@@ -27,9 +34,10 @@ import {
   updateAppointment as updateAppointmentApi,
   type ApiAppointment,
 } from '@/services/api/consultations';
-import { createTeleconsultationRoom } from '@/services/api/teleconsultation';
+import { fetchDoctorProfile, updateDoctorProfile } from '@/services/api/doctors';
 import { VideoInterface } from '@/pages/consultation/components/VideoInterface';
 import { useAuthStore } from '@/store/authStore';
+import { createTeleconsultationRoom, hospitalJoinUrl } from '@/services/api/teleconsultation';
 import {
   startOfMonth,
   endOfMonth,
@@ -49,7 +57,7 @@ import {
 import { fr } from 'date-fns/locale';
 
 /* ── Types ── */
-type AppointmentType = 'consultation' | 'followup' | 'emergency' | 'teleconsultation';
+type AppointmentType = 'consultation' | 'followup' | 'emergency' | 'teleconsultation' | 'availability';
 
 interface Appointment {
   id: string;
@@ -68,15 +76,72 @@ interface Appointment {
 
 type ViewMode = 'month' | 'week';
 
-/* ── Color mapping ── */
-const typeConfig: Record<AppointmentType, { label: string; color: string; bg: string; dot: string }> = {
-  consultation: { label: 'Consultation', color: 'text-blue-700', bg: 'bg-blue-50 border-blue-200', dot: 'bg-blue-500' },
-  followup: { label: 'Suivi', color: 'text-emerald-700', bg: 'bg-emerald-50 border-emerald-200', dot: 'bg-emerald-500' },
-  emergency: { label: 'Urgence', color: 'text-red-700', bg: 'bg-red-50 border-red-200', dot: 'bg-red-500' },
-  teleconsultation: { label: 'Téléconsultation', color: 'text-violet-700', bg: 'bg-violet-50 border-violet-200', dot: 'bg-violet-500' },
+/* ── Couleurs par type (tokens compatibles mode sombre) ── */
+const typeConfig: Record<AppointmentType, { label: string; dot: string; chip: string; bar: string }> = {
+  consultation: {
+    label: 'Consultation',
+    dot: 'bg-[#3B82F6]',
+    chip: 'bg-[#EFF6FF] text-[#1D4ED8] dark:bg-[#1c2a47] dark:text-[#9CBCFF]',
+    bar: 'border-l-[#3B82F6]',
+  },
+  followup: {
+    label: 'Suivi',
+    dot: 'bg-[#10B981]',
+    chip: 'bg-[#ECFDF5] text-[#047857] dark:bg-[#16332a] dark:text-[#7EE2B8]',
+    bar: 'border-l-[#10B981]',
+  },
+  emergency: {
+    label: 'Urgence',
+    dot: 'bg-[#EF4444]',
+    chip: 'bg-[#FEF2F2] text-[#B91C1C] dark:bg-[#3a1f1f] dark:text-[#F8A5A5]',
+    bar: 'border-l-[#EF4444]',
+  },
+  teleconsultation: {
+    label: 'Téléconsultation',
+    dot: 'bg-[#8B5CF6]',
+    chip: 'bg-[#F5F3FF] text-[#6D28D9] dark:bg-[#2a2342] dark:text-[#C4B5FD]',
+    bar: 'border-l-[#8B5CF6]',
+  },
+  availability: {
+    label: 'Créneau libre',
+    dot: 'bg-[#14B8A6]',
+    chip: 'bg-[#F0FDFA] text-[#0F766E] dark:bg-[#15302d] dark:text-[#7DDCD0]',
+    bar: 'border-l-[#14B8A6]',
+  },
 };
 
-const hours = Array.from({ length: 11 }, (_, i) => i + 7); // 7h to 17h
+const FIELD =
+  'h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-3 text-sm font-normal text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[rgb(var(--primary-rgb)/0.15)]';
+const LABEL = 'block text-xs font-semibold text-[var(--text-secondary)]';
+const NAV_BTN =
+  'inline-flex h-8 w-8 items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)]';
+const ICON_BTN =
+  'inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)]';
+const BADGE = 'inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold';
+
+const WEEKDAY_OPTIONS = [
+  { id: 'lun', label: 'Lun' },
+  { id: 'mar', label: 'Mar' },
+  { id: 'mer', label: 'Mer' },
+  { id: 'jeu', label: 'Jeu' },
+  { id: 'ven', label: 'Ven' },
+  { id: 'sam', label: 'Sam' },
+  { id: 'dim', label: 'Dim' },
+];
+
+function normalizeAppointmentType(type?: string): AppointmentType {
+  if (type === 'followup' || type === 'emergency' || type === 'teleconsultation' || type === 'availability') {
+    return type;
+  }
+  return 'consultation';
+}
+
+function appointmentsFingerprint(items: Appointment[]) {
+  return items
+    .map((a) => `${a.id}:${a.status}:${a.startTime}:${a.endTime}:${a.date}:${a.type}`)
+    .sort()
+    .join('|');
+}
 
 /* ── Component ── */
 export function SchedulePage() {
@@ -89,14 +154,19 @@ export function SchedulePage() {
   const [editingApt, setEditingApt] = useState<Appointment | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
-  const [activeRoom, setActiveRoom] = useState<{ roomId: string; patientName: string } | null>(null);
-  const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
+  const [activeRoom, setActiveRoom] = useState<{ roomId: string; patientName: string; appointmentId: string } | null>(null);
   const [filterType, setFilterType] = useState<AppointmentType | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [apiUnavailable, setApiUnavailable] = useState(false);
   const { error, success } = useToast();
-  const knownPendingRequestIdsRef = useRef<Set<string>>(new Set());
-  const initializedPendingRef = useRef(false);
+  const hasShownApiErrorRef = useRef(false);
+  const fingerprintRef = useRef('');
+  const [availDays, setAvailDays] = useState<string[]>(['lun', 'mar', 'mer', 'jeu', 'ven']);
+  const [availStart, setAvailStart] = useState('08:00');
+  const [availEnd, setAvailEnd] = useState('17:00');
+  const [savingAvail, setSavingAvail] = useState(false);
+  const [showAvailPanel, setShowAvailPanel] = useState(false);
+  const [paymentsByAppointment, setPaymentsByAppointment] = useState<Record<string, DoctorPaymentRow>>({});
 
   /* ── Form state ── */
   const [formData, setFormData] = useState({
@@ -110,29 +180,96 @@ export function SchedulePage() {
     notes: '',
   });
 
-  const loadAppointments = useCallback(async (showLoader = false) => {
+  const loadAppointments = useCallback(async (showLoader = false, notifyOnError = false) => {
     if (showLoader) setLoading(true);
     try {
       const data = await fetchAppointments();
       const mapped = data.map(mapApiAppointment);
-      setAppointments(mapped);
-      setLastSyncAt(new Date());
+      const nextFp = appointmentsFingerprint(mapped);
+      if (nextFp !== fingerprintRef.current) {
+        fingerprintRef.current = nextFp;
+        setAppointments(mapped);
+      }
+      setApiUnavailable(false);
+      hasShownApiErrorRef.current = false;
       return mapped;
     } catch {
-      error("Impossible de charger le planning depuis l'API");
+      setApiUnavailable(true);
+      if (notifyOnError && !hasShownApiErrorRef.current) hasShownApiErrorRef.current = true;
       return null;
     } finally {
       if (showLoader) setLoading(false);
     }
-  }, [error]);
+  }, []);
 
   useEffect(() => {
-    void loadAppointments(true);
+    let active = true;
+    fetchDoctorBilling()
+      .then((billing) => {
+        if (active) setPaymentsByAppointment(Object.fromEntries(billing.items.map((p) => [p.appointment_id, p])));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [appointments.length]);
+
+  useEffect(() => {
+    void loadAppointments(true, true);
     const interval = window.setInterval(() => {
-      void loadAppointments(false);
-    }, 4000);
+      if (document.visibilityState === 'visible') void loadAppointments(false, false);
+    }, 20000);
     return () => window.clearInterval(interval);
   }, [loadAppointments]);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const profile = await fetchDoctorProfile();
+        if (profile.available_days) {
+          setAvailDays(
+            parseAvailableDays(profile.available_days)
+          );
+        }
+        if (profile.start_time) setAvailStart(profile.start_time.slice(0, 5));
+        if (profile.end_time) setAvailEnd(profile.end_time.slice(0, 5));
+      } catch {
+        /* profil optionnel */
+      }
+    })();
+  }, []);
+
+  const saveWeeklyAvailability = async () => {
+    setSavingAvail(true);
+    try {
+      await updateDoctorProfile({
+        available_days: availDays.join(','),
+        start_time: availStart,
+        end_time: availEnd,
+      });
+      success('Disponibilités hebdomadaires enregistrées.');
+      setShowAvailPanel(false);
+    } catch {
+      error('Impossible d’enregistrer vos disponibilités.');
+    } finally {
+      setSavingAvail(false);
+    }
+  };
+
+  const addAvailabilitySlot = () => {
+    setEditingApt(null);
+    setFormData({
+      title: 'Créneau disponible',
+      patient: 'Disponible',
+      date: format(selectedDate, 'yyyy-MM-dd'),
+      startTime: availStart || '09:00',
+      endTime: availEnd || '09:30',
+      type: 'availability',
+      location: 'Cabinet / Visio',
+      notes: 'Créneau ouvert aux téléconsultations hospitalières',
+    });
+    setShowModal(true);
+  };
 
   /* ── Calendar data ── */
   const monthStart = startOfMonth(currentDate);
@@ -160,55 +297,16 @@ export function SchedulePage() {
   }, [appointments, filterType, searchQuery]);
 
   const getAppointmentsForDay = (day: Date) =>
-    filteredAppointments.filter((apt) => isSameDay(parseISO(apt.date), day));
+    filteredAppointments.filter((apt) => {
+      try {
+        return isSameDay(parseISO(apt.date), day);
+      } catch {
+        return false;
+      }
+    });
 
   const selectedDayAppointments = getAppointmentsForDay(selectedDate)
     .sort((a, b) => a.startTime.localeCompare(b.startTime));
-
-  const pendingTeleconsultationRequests = useMemo(
-    () =>
-      appointments
-        .filter((apt) => apt.type === 'teleconsultation' && apt.status === 'scheduled')
-        .sort((a, b) => {
-          const scoreDiff = computeUrgencyScore(b) - computeUrgencyScore(a);
-          if (scoreDiff !== 0) return scoreDiff;
-          return new Date(a.date).getTime() - new Date(b.date).getTime();
-        }),
-    [appointments]
-  );
-  const urgentPendingCount = useMemo(
-    () => pendingTeleconsultationRequests.filter((apt) => computeUrgencyScore(apt) >= 80).length,
-    [pendingTeleconsultationRequests]
-  );
-  const syncLabel = useMemo(() => {
-    if (!lastSyncAt) return 'Sync en cours...';
-    const elapsedSec = Math.max(0, Math.floor((Date.now() - lastSyncAt.getTime()) / 1000));
-    return `Actualisé il y a ${elapsedSec}s`;
-  }, [lastSyncAt]);
-
-  useEffect(() => {
-    const pendingIds = new Set(pendingTeleconsultationRequests.map((apt) => apt.id));
-    if (!initializedPendingRef.current) {
-      knownPendingRequestIdsRef.current = pendingIds;
-      initializedPendingRef.current = true;
-      return;
-    }
-
-    const newIds: string[] = [];
-    pendingIds.forEach((id) => {
-      if (!knownPendingRequestIdsRef.current.has(id)) newIds.push(id);
-    });
-    if (newIds.length > 0) {
-      playIncomingRequestSound();
-      success(
-        newIds.length === 1
-          ? 'Nouvelle demande de téléconsultation'
-          : `${newIds.length} nouvelles demandes de téléconsultation`
-      );
-    }
-    knownPendingRequestIdsRef.current = pendingIds;
-  }, [pendingTeleconsultationRequests, success]);
-
   /* ── Navigation ── */
   const navigatePrev = () => {
     if (viewMode === 'month') setCurrentDate(subMonths(currentDate, 1));
@@ -252,40 +350,78 @@ export function SchedulePage() {
   };
 
   const saveAppointment = () => {
-    if (!formData.title || !formData.patient || !formData.date) return;
+    const isAvailability = formData.type === 'availability';
+    if (!formData.title.trim() || !formData.date) {
+      error('Renseignez un titre et une date.');
+      return;
+    }
+    if (!isAvailability && !formData.patient.trim()) {
+      error('Indiquez le patient concerné.');
+      return;
+    }
+    if (formData.endTime <= formData.startTime) {
+      error('L’heure de fin doit être après l’heure de début.');
+      return;
+    }
     const run = async () => {
       setSaving(true);
       try {
         if (editingApt) {
           const updated = await updateAppointmentApi(editingApt.id, {
             title: formData.title,
-            patient_name: formData.patient,
-            date: new Date(formData.date).toISOString(),
+            patient_name: isAvailability ? 'Disponible' : formData.patient,
+            date: new Date(`${formData.date}T${formData.startTime}:00`).toISOString(),
             start_time: formData.startTime,
             end_time: formData.endTime,
             type: formData.type,
             location: formData.location,
             notes: formData.notes,
+            status: isAvailability ? 'confirmed' : undefined,
           });
-          setAppointments((prev) => prev.map((a) => (a.id === editingApt.id ? mapApiAppointment(updated) : a)));
-          success('Rendez-vous mis à jour');
+          setAppointments((prev) => {
+            const next = prev.map((a) => (a.id === editingApt.id ? mapApiAppointment(updated) : a));
+            fingerprintRef.current = appointmentsFingerprint(next);
+            return next;
+          });
+          success(isAvailability ? 'Créneau de disponibilité mis à jour' : 'Rendez-vous mis à jour');
         } else {
           const created = await createAppointment({
             title: formData.title,
-            patient_name: formData.patient,
-            date: new Date(formData.date).toISOString(),
+            patient_name: isAvailability ? 'Disponible' : formData.patient,
+            date: new Date(`${formData.date}T${formData.startTime}:00`).toISOString(),
             start_time: formData.startTime,
             end_time: formData.endTime,
             type: formData.type,
-            location: formData.location,
+            location: formData.location || (isAvailability ? 'Ouvert' : ''),
             notes: formData.notes,
           });
-          setAppointments((prev) => [...prev, mapApiAppointment(created)]);
-          success('Rendez-vous créé');
+          if (isAvailability) {
+            try {
+              const confirmed = await updateAppointmentApi(created.id, { status: 'confirmed' });
+              setAppointments((prev) => {
+                const next = [...prev, mapApiAppointment(confirmed)];
+                fingerprintRef.current = appointmentsFingerprint(next);
+                return next;
+              });
+            } catch {
+              setAppointments((prev) => {
+                const next = [...prev, mapApiAppointment(created)];
+                fingerprintRef.current = appointmentsFingerprint(next);
+                return next;
+              });
+            }
+          } else {
+            setAppointments((prev) => {
+              const next = [...prev, mapApiAppointment(created)];
+              fingerprintRef.current = appointmentsFingerprint(next);
+              return next;
+            });
+          }
+          success(isAvailability ? 'Créneau de disponibilité ajouté au planning' : 'Rendez-vous créé');
         }
         setShowModal(false);
-      } catch {
-        error("Impossible d'enregistrer ce rendez-vous");
+      } catch (err) {
+        error(getApiErrorMessage(err, "Impossible d'enregistrer ce rendez-vous"));
       } finally {
         setSaving(false);
       }
@@ -299,51 +435,8 @@ export function SchedulePage() {
         await deleteAppointmentApi(id);
         setAppointments((prev) => prev.filter((a) => a.id !== id));
         success('Rendez-vous supprimé');
-      } catch {
-        error('Suppression impossible');
-      }
-    };
-    void run();
-  };
-
-  const acceptTeleconsultationRequest = (apt: Appointment) => {
-    const run = async () => {
-      setProcessingRequestId(apt.id);
-      try {
-        let roomId = apt.roomId;
-        if (!roomId) {
-          const room = await createTeleconsultationRoom();
-          roomId = room.room_id;
-        }
-        const updated = await updateAppointmentApi(apt.id, {
-          status: 'confirmed',
-          type: 'teleconsultation',
-          location: roomId,
-        });
-        setAppointments((prev) => prev.map((item) => (item.id === apt.id ? mapApiAppointment(updated) : item)));
-        success(`Demande acceptée. Salle créée: ${roomId}`);
-      } catch {
-        error("Impossible d'accepter cette demande de téléconsultation");
-      } finally {
-        setProcessingRequestId(null);
-      }
-    };
-    void run();
-  };
-
-  const rejectTeleconsultationRequest = (apt: Appointment) => {
-    const run = async () => {
-      setProcessingRequestId(apt.id);
-      try {
-        const updated = await updateAppointmentApi(apt.id, {
-          status: 'cancelled',
-        });
-        setAppointments((prev) => prev.map((item) => (item.id === apt.id ? mapApiAppointment(updated) : item)));
-        success('Demande refusée');
-      } catch {
-        error("Impossible de refuser cette demande");
-      } finally {
-        setProcessingRequestId(null);
+      } catch (err) {
+        error(getApiErrorMessage(err, "Suppression impossible"));
       }
     };
     void run();
@@ -351,645 +444,802 @@ export function SchedulePage() {
 
   const copyRoomCode = async (roomId: string) => {
     try {
-      await navigator.clipboard.writeText(roomId);
-      success('Code de salle copié');
+      const joinUrl = hospitalJoinUrl(roomId);
+      await navigator.clipboard.writeText(`${roomId}\n${joinUrl}`);
+      success(`Code et lien copiés (${roomId})`);
     } catch {
       error('Copie impossible');
     }
   };
 
+  const acceptAppointment = async (apt: Appointment) => {
+    try {
+      const updated = await updateAppointmentApi(apt.id, {
+        status: 'confirmed',
+        type: apt.type === 'teleconsultation' ? 'teleconsultation' : apt.type,
+      });
+      setAppointments((prev) => {
+        const next = prev.map((a) => (a.id === apt.id ? mapApiAppointment(updated) : a));
+        fingerprintRef.current = appointmentsFingerprint(next);
+        return next;
+      });
+      const roomId = extractRoomId(updated.location);
+      success(
+        roomId
+          ? `Téléconsultation acceptée et ajoutée au planning — salle ${roomId}`
+          : 'Rendez-vous accepté et ajouté au planning'
+      );
+    } catch (err) {
+      error(getApiErrorMessage(err, "Impossible d'accepter ce rendez-vous"));
+    }
+  };
+
+  const refuseAppointment = async (apt: Appointment) => {
+    try {
+      const updated = await updateAppointmentApi(apt.id, { status: 'cancelled' });
+      setAppointments((prev) => prev.map((a) => (a.id === apt.id ? mapApiAppointment(updated) : a)));
+      success('Rendez-vous refusé');
+      } catch (err) {
+      error(getApiErrorMessage(err, "Impossible de refuser ce rendez-vous"));
+    }
+  };
+
+  const startVideoForAppointment = async (apt: Appointment) => {
+    let roomId = apt.roomId;
+    try {
+      const room = await createTeleconsultationRoom(apt.id);
+      roomId = room.room_id;
+      setAppointments((prev) =>
+        prev.map((a) => (a.id === apt.id ? { ...a, roomId, location: room.room_id } : a))
+      );
+    } catch {
+      if (!roomId && apt.type === 'teleconsultation') {
+        try {
+          const updated = await updateAppointmentApi(apt.id, {
+            status: 'confirmed',
+            type: 'teleconsultation',
+          });
+          const mapped = mapApiAppointment(updated);
+          setAppointments((prev) => prev.map((a) => (a.id === apt.id ? mapped : a)));
+          roomId = mapped.roomId;
+        } catch {
+          error("Impossible de préparer la salle vidéo");
+          return;
+        }
+      }
+    }
+    if (!roomId) {
+      error('Aucune salle vidéo associée à ce rendez-vous');
+      return;
+    }
+    setActiveRoom({ roomId, patientName: apt.patient, appointmentId: apt.id });
+  };
+
   /* ── Stats ── */
-  const todayCount = getAppointmentsForDay(new Date()).length;
-  const monthCount = appointments.filter((a) => isSameMonth(parseISO(a.date), currentDate)).length;
+  const todayRef = useMemo(() => new Date(), [currentDate, appointments.length]);
+  const todayCount = getAppointmentsForDay(todayRef).length;
+  const monthCount = appointments.filter((a) => {
+    try {
+      return isSameMonth(parseISO(a.date), currentDate);
+    } catch {
+      return false;
+    }
+  }).length;
+  const confirmedCount = appointments.filter((a) => a.status === 'confirmed').length;
+  const pendingCount = appointments.filter((a) => a.status !== 'confirmed' && a.status !== 'cancelled').length;
+  const teleconsultationCount = appointments.filter((a) => a.type === 'teleconsultation').length;
+
+  const dayTitle = format(selectedDate, 'EEEE d MMMM', { locale: fr });
+  const periodTitle =
+    viewMode === 'month'
+      ? format(currentDate, 'MMMM yyyy', { locale: fr })
+      : `${format(weekStart, 'd MMM', { locale: fr })} – ${format(weekEnd, 'd MMM yyyy', { locale: fr })}`;
+  const availabilitySummary = availDays.length
+    ? `${WEEKDAY_OPTIONS.filter((d) => availDays.includes(d.id)).map((d) => d.label).join(', ')} · ${availStart}–${availEnd}`
+    : 'Aucun jour ouvert';
+  const weekHours = useMemo(() => {
+    const from = Math.min(7, Number(availStart.slice(0, 2)) || 7);
+    const to = Math.max(18, Number(availEnd.slice(0, 2)) || 18);
+    return Array.from({ length: to - from + 1 }, (_, i) => i + from);
+  }, [availStart, availEnd]);
+
+  const confirmDelete = (apt: Appointment) => {
+    if (window.confirm(`Supprimer « ${apt.title} » du ${format(parseISO(apt.date), 'd MMMM', { locale: fr })} ?`)) {
+      deleteAppointment(apt.id);
+    }
+  };
+
+  const stats = [
+    { label: "Aujourd'hui", value: todayCount, hint: 'rendez-vous prévus', icon: CalendarDays, tone: 'bg-[var(--primary-light)] text-[var(--primary)]' },
+    { label: 'Ce mois', value: monthCount, hint: format(currentDate, 'MMMM yyyy', { locale: fr }), icon: CalendarCheck, tone: 'bg-[var(--tone-green-bg)] text-[var(--tone-green-fg)]' },
+    { label: 'À traiter', value: pendingCount, hint: `${confirmedCount} confirmé(s)`, icon: Hourglass, tone: 'bg-[#FFF6DC] text-[#B45309] dark:bg-[#3a3420] dark:text-[#F9C846]' },
+    { label: 'Téléconsultations', value: teleconsultationCount, hint: 'sessions programmées', icon: Video, tone: 'bg-[#F0EBFF] text-[#6D5BF5] dark:bg-[#2c2740] dark:text-[#A99CFF]' },
+  ];
 
   return (
-    <div className="space-y-6">
-      {loading && (
-        <div className="rounded-xl border border-[var(--border)] bg-[#FBFCFD] px-4 py-2 text-xs text-[var(--text-secondary)]">
-          Chargement du planning en cours...
+    <div className="space-y-4 2xl:space-y-5">
+      {apiUnavailable && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
+          <span>Planning indisponible : l’API ne répond pas pour le moment.</span>
+          <Button size="sm" variant="outline" onClick={() => void loadAppointments(true, true)}>
+            Réessayer
+          </Button>
         </div>
       )}
 
-      {/* ── Header ── */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-      <h1 className="text-2xl font-bold text-gray-900">Agenda</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            {todayCount} rendez-vous aujourd'hui &middot; {monthCount} ce mois
+      {/* ── En-tête ── */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-semibold text-[var(--text-primary)]">Planning médical</h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Rendez-vous, téléconsultations et créneaux ouverts aux établissements.
           </p>
         </div>
-        <Button
-          onClick={() => openNewAppointment()}
-          className="gap-2 rounded-xl bg-primary-600 font-medium shadow-md shadow-primary-600/20 hover:bg-primary-700"
-        >
-          <Plus className="h-4 w-4" />
-          Nouveau rendez-vous
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={() => setShowAvailPanel((v) => !v)} className="gap-2">
+            <Settings2 className="h-4 w-4" />
+            Mes disponibilités
+          </Button>
+          <Button variant="outline" onClick={addAvailabilitySlot} className="gap-2">
+            <CalendarPlus className="h-4 w-4" />
+            Créneau libre
+          </Button>
+          <Button onClick={() => openNewAppointment()} className="gap-2 bg-[var(--primary)] hover:bg-[var(--primary-dark)]">
+            <Plus className="h-4 w-4" />
+            Nouveau rendez-vous
+          </Button>
+        </div>
       </div>
 
-      {/* ── Toolbar ── */}
-      <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-          {/* View toggle */}
-          <div className="flex rounded-lg bg-gray-100 p-0.5">
-            {(['month', 'week'] as ViewMode[]).map((mode) => (
-              <button
-                key={mode}
-                onClick={() => setViewMode(mode)}
-                className={cn(
-                  'rounded-md px-3 py-1.5 text-xs font-medium transition-all',
-                  viewMode === mode
-                    ? 'bg-white text-gray-900 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-700'
-                )}
-              >
-                {mode === 'month' ? 'Mois' : 'Semaine'}
-              </button>
-            ))}
-          </div>
-
-          {/* Nav */}
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon" className="h-8 w-8" onClick={navigatePrev}>
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <button
-              onClick={goToday}
-              className="rounded-lg px-3 py-1.5 text-xs font-semibold text-primary-600 transition-colors hover:bg-primary-50"
-            >
-              Aujourd'hui
-            </button>
-            <Button variant="outline" size="icon" className="h-8 w-8" onClick={navigateNext}>
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-
-          <h2 className="ml-2 text-sm font-semibold text-gray-900 capitalize">
-            {viewMode === 'month'
-              ? format(currentDate, 'MMMM yyyy', { locale: fr })
-              : `${format(weekStart, 'd MMM', { locale: fr })} — ${format(weekEnd, 'd MMM yyyy', { locale: fr })}`
-            }
-          </h2>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {/* Search */}
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Rechercher un patient..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-8 w-48 rounded-lg border border-gray-200 bg-gray-50 pl-9 pr-3 text-xs text-gray-900 placeholder:text-gray-400 focus:border-primary-300 focus:outline-none focus:ring-1 focus:ring-primary-200"
-            />
-          </div>
-
-          {/* Filter */}
-          <select
-            value={filterType}
-            onChange={(e) => setFilterType(e.target.value as AppointmentType | 'all')}
-            className="h-8 rounded-lg border border-gray-200 bg-gray-50 px-2 text-xs text-gray-700 focus:border-primary-300 focus:outline-none"
+      {/* ── Disponibilités hebdomadaires ── */}
+      <AnimatePresence initial={false}>
+        {showAvailPanel && (
+          <motion.section
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden"
           >
-            <option value="all">Tous les types</option>
-            {Object.entries(typeConfig).map(([key, { label }]) => (
-              <option key={key} value={key}>{label}</option>
-            ))}
-          </select>
-        </div>
+            <div className="preclinic-card grid gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+              <div className="space-y-4">
+                <div>
+                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">Disponibilités hebdomadaires</h2>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                    Jours et heures pendant lesquels les établissements peuvent vous réserver une téléconsultation.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {WEEKDAY_OPTIONS.map((day) => {
+                    const active = availDays.includes(day.id);
+                    return (
+                      <button
+                        key={day.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setAvailDays((prev) => (active ? prev.filter((d) => d !== day.id) : [...prev, day.id]))}
+                        className={cn(
+                          'h-9 min-w-[52px] rounded-lg border px-3 text-xs font-semibold transition-colors',
+                          active
+                            ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                            : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--primary-border)] hover:text-[var(--text-primary)]'
+                        )}
+                      >
+                        {day.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="grid max-w-sm grid-cols-2 gap-3">
+                  <label className={LABEL}>
+                    Début
+                    <input type="time" value={availStart} onChange={(e) => setAvailStart(e.target.value)} className={cn(FIELD, 'mt-1')} />
+                  </label>
+                  <label className={LABEL}>
+                    Fin
+                    <input type="time" value={availEnd} onChange={(e) => setAvailEnd(e.target.value)} className={cn(FIELD, 'mt-1')} />
+                  </label>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => setShowAvailPanel(false)}>
+                  Fermer
+                </Button>
+                <Button
+                  disabled={savingAvail || availDays.length === 0 || availEnd <= availStart}
+                  className="bg-[var(--primary)] hover:bg-[var(--primary-dark)]"
+                  onClick={() => void saveWeeklyAvailability()}
+                >
+                  {savingAvail ? 'Enregistrement…' : 'Enregistrer'}
+                </Button>
+              </div>
+            </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
+
+      {/* ── Indicateurs ── */}
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4 2xl:gap-4">
+        {stats.map((stat) => {
+          const Icon = stat.icon;
+          return (
+            <article key={stat.label} className="preclinic-card flex min-w-0 items-center gap-3 p-4">
+              <span className={cn('inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', stat.tone)}>
+                <Icon className="h-[18px] w-[18px]" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-[var(--text-secondary)]">{stat.label}</p>
+                <p className="text-xl font-semibold leading-tight text-[var(--text-primary)] tabular-nums">
+                  {loading ? '–' : stat.value}
+                </p>
+                <p className="truncate text-[11px] text-[var(--text-muted)] first-letter:uppercase">{stat.hint}</p>
+              </div>
+            </article>
+          );
+        })}
       </div>
 
-      {/* ── Main grid: Calendar + Sidebar ── */}
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        {/* Calendar */}
-        <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
-          {viewMode === 'month' ? (
-            <div className="p-4">
-              {/* Day headers */}
-              <div className="grid grid-cols-7 gap-1">
-                {weekDayLabels.map((d) => (
-                  <div key={d} className="py-2 text-center text-xs font-semibold uppercase tracking-wider text-gray-400">
-                    {d}
-            </div>
-          ))}
+      {/* ── Calendrier + agenda du jour ── */}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px] 2xl:gap-5">
+        <section className="preclinic-card min-w-0 overflow-hidden">
+          {/* Barre d'outils */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--border)] p-4">
+            <div className="mr-auto flex min-w-0 items-center gap-2">
+              <div className="flex items-center rounded-lg border border-[var(--border)]">
+                <button type="button" onClick={navigatePrev} aria-label="Période précédente" className={NAV_BTN}>
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={goToday}
+                  className="h-8 border-x border-[var(--border)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-muted)]"
+                >
+                  Aujourd’hui
+                </button>
+                <button type="button" onClick={navigateNext} aria-label="Période suivante" className={NAV_BTN}>
+                  <ChevronRight className="h-4 w-4" />
+                </button>
               </div>
+              <h2 className="truncate text-base font-semibold capitalize text-[var(--text-primary)]">{periodTitle}</h2>
+            </div>
 
-              {/* Day cells */}
-              <div className="grid grid-cols-7 gap-1">
-                {calendarDays.map((day, i) => {
-                  const dayApts = getAppointmentsForDay(day);
-                  const isSelected = isSameDay(day, selectedDate);
-                  const isCurrentMonth = isSameMonth(day, currentDate);
-
-                  return (
-                    <button
-              key={i}
-                      onClick={() => setSelectedDate(day)}
-              className={cn(
-                        'group relative flex min-h-[72px] flex-col rounded-lg border p-1.5 text-left transition-all',
-                        isSelected
-                          ? 'border-primary-400 bg-primary-50 ring-1 ring-primary-200'
-                          : isToday(day)
-                          ? 'border-primary-200 bg-primary-50/50'
-                          : isCurrentMonth
-                          ? 'border-gray-100 bg-white hover:border-gray-200 hover:bg-gray-50'
-                          : 'border-transparent bg-gray-50/30'
-                      )}
-                    >
-                  <span
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex rounded-lg bg-[var(--surface-muted)] p-0.5" role="tablist" aria-label="Vue">
+                {(['month', 'week'] as ViewMode[]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    role="tab"
+                    aria-selected={viewMode === mode}
+                    onClick={() => setViewMode(mode)}
                     className={cn(
-                          'flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium',
-                          isToday(day) && 'bg-primary-600 text-white',
-                          isSelected && !isToday(day) && 'bg-primary-100 text-primary-700',
-                          !isToday(day) && !isSelected && isCurrentMonth && 'text-gray-700',
-                          !isCurrentMonth && 'text-gray-300'
+                      'h-7 rounded-md px-3 text-xs font-medium transition-colors',
+                      viewMode === mode
+                        ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     )}
                   >
-                    {format(day, 'd')}
-                  </span>
-                      {/* Appointment dots */}
+                    {mode === 'month' ? 'Mois' : 'Semaine'}
+                  </button>
+                ))}
+              </div>
+              <div className="relative min-w-0 flex-1 sm:w-40 sm:flex-none">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+                <input
+                  type="search"
+                  placeholder="Patient, motif…"
+                  aria-label="Rechercher dans le planning"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className={cn(FIELD, 'h-8 pl-8 text-xs')}
+                />
+              </div>
+              <select
+                value={filterType}
+                aria-label="Filtrer par type"
+                onChange={(e) => setFilterType(e.target.value as AppointmentType | 'all')}
+                className={cn(FIELD, 'h-8 w-auto pr-8 text-xs')}
+              >
+                <option value="all">Tous les types</option>
+                {Object.entries(typeConfig).map(([key, { label }]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Légende */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-[var(--border)] px-4 py-2 text-[11px] text-[var(--text-secondary)]">
+            {Object.entries(typeConfig).map(([key, cfg]) => (
+              <span key={key} className="inline-flex items-center gap-1.5">
+                <span className={cn('h-2 w-2 rounded-full', cfg.dot)} />
+                {cfg.label}
+              </span>
+            ))}
+            <span className="ml-auto hidden items-center gap-1.5 sm:inline-flex">
+              <Clock className="h-3 w-3" />
+              {availabilitySummary}
+            </span>
+          </div>
+
+          {viewMode === 'month' ? (
+            <div className="p-3 sm:p-4">
+              <div className="grid grid-cols-7 gap-1 pb-1">
+                {weekDayLabels.map((d) => (
+                  <div key={d} className="py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                    {d}
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {calendarDays.map((day) => {
+                  const dayApts = getAppointmentsForDay(day).sort((a, b) => a.startTime.localeCompare(b.startTime));
+                  const isSelected = isSameDay(day, selectedDate);
+                  const inMonth = isSameMonth(day, currentDate);
+                  const today = isToday(day);
+                  return (
+                    <button
+                      key={day.toISOString()}
+                      type="button"
+                      onClick={() => setSelectedDate(day)}
+                      onDoubleClick={() => openNewAppointment(day)}
+                      aria-label={`${format(day, 'EEEE d MMMM', { locale: fr })}, ${dayApts.length} rendez-vous`}
+                      aria-pressed={isSelected}
+                      className={cn(
+                        'flex min-h-[64px] min-w-0 flex-col gap-1 rounded-lg border p-1.5 text-left transition-colors sm:min-h-[92px] 2xl:min-h-[104px]',
+                        isSelected
+                          ? 'border-[var(--primary)] bg-[var(--primary-light)] ring-1 ring-[var(--primary)]'
+                          : inMonth
+                            ? 'border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--primary-border)] hover:bg-[var(--surface-muted)]'
+                            : 'border-transparent bg-[var(--surface-muted)]/40 opacity-60'
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold',
+                          today ? 'bg-[var(--primary)] text-white' : 'text-[var(--text-primary)]'
+                        )}
+                      >
+                        {format(day, 'd')}
+                      </span>
+                      {/* Petits écrans : pastilles ; à partir de sm : aperçu des rendez-vous */}
                       {dayApts.length > 0 && (
-                        <div className="mt-auto flex flex-wrap gap-0.5">
-                          {dayApts.slice(0, 3).map((apt) => (
-                            <div
-                              key={apt.id}
-                              className={cn('h-1.5 w-1.5 rounded-full', typeConfig[apt.type].dot)}
-                            />
-                          ))}
-                          {dayApts.length > 3 && (
-                            <span className="text-[9px] font-medium text-gray-400">+{dayApts.length - 3}</span>
-                          )}
-                        </div>
+                        <>
+                          <span className="flex flex-wrap gap-0.5 sm:hidden">
+                            {dayApts.slice(0, 4).map((apt) => (
+                              <span key={apt.id} className={cn('h-1.5 w-1.5 rounded-full', typeConfig[apt.type].dot)} />
+                            ))}
+                          </span>
+                          <span className="hidden min-w-0 flex-col gap-0.5 sm:flex">
+                            {dayApts.slice(0, 2).map((apt) => (
+                              <span
+                                key={apt.id}
+                                className={cn('truncate rounded px-1.5 py-0.5 text-[10px] font-medium leading-tight', typeConfig[apt.type].chip)}
+                              >
+                                {apt.startTime} {apt.type === 'availability' ? 'Libre' : apt.patient}
+                              </span>
+                            ))}
+                            {dayApts.length > 2 && (
+                              <span className="px-1 text-[10px] font-medium text-[var(--text-muted)]">+{dayApts.length - 2} autre(s)</span>
+                            )}
+                          </span>
+                        </>
                       )}
                     </button>
                   );
                 })}
               </div>
+              <p className="mt-3 hidden text-[11px] text-[var(--text-muted)] sm:block">
+                Astuce : double-cliquez sur un jour pour y créer un rendez-vous.
+              </p>
             </div>
           ) : (
-            /* Week view */
             <div className="overflow-x-auto">
-              <div className="min-w-[700px]">
-                {/* Header */}
-                <div className="grid grid-cols-[60px_repeat(7,1fr)] border-b border-gray-100">
-                  <div className="p-2" />
+              <div className="min-w-[720px]">
+                <div className="sticky top-0 z-[1] grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-b border-[var(--border)] bg-[var(--bg-card)]">
+                  <div />
                   {weekDays.map((day) => (
                     <button
                       key={day.toISOString()}
+                      type="button"
                       onClick={() => setSelectedDate(day)}
                       className={cn(
-                        'border-l border-gray-100 p-2 text-center transition-colors',
-                        isSameDay(day, selectedDate) && 'bg-primary-50',
-                        isToday(day) && 'bg-primary-50/50'
+                        'border-l border-[var(--border)] py-2 text-center transition-colors hover:bg-[var(--surface-muted)]',
+                        isSameDay(day, selectedDate) && 'bg-[var(--primary-light)]'
                       )}
                     >
-                      <p className="text-[10px] font-medium uppercase text-gray-400">
+                      <span className="block text-[10px] font-semibold uppercase text-[var(--text-muted)]">
                         {format(day, 'EEE', { locale: fr })}
-                      </p>
-                      <p className={cn(
-                        'mx-auto mt-1 flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold',
-                        isToday(day) ? 'bg-primary-600 text-white' : 'text-gray-700'
-                      )}>
+                      </span>
+                      <span
+                        className={cn(
+                          'mx-auto mt-1 flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold',
+                          isToday(day) ? 'bg-[var(--primary)] text-white' : 'text-[var(--text-primary)]'
+                        )}
+                      >
                         {format(day, 'd')}
-                      </p>
+                      </span>
                     </button>
                   ))}
                 </div>
-
-                {/* Time grid */}
-                {hours.map((hour) => (
-                  <div key={hour} className="grid grid-cols-[60px_repeat(7,1fr)] border-b border-gray-50">
-                    <div className="flex items-start justify-end pr-2 pt-1 text-[10px] font-medium text-gray-400">
+                {weekHours.map((hour) => (
+                  <div key={hour} className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-b border-[var(--border)] last:border-b-0">
+                    <div className="pr-2 pt-1 text-right text-[10px] font-medium tabular-nums text-[var(--text-muted)]">
                       {String(hour).padStart(2, '0')}:00
                     </div>
                     {weekDays.map((day) => {
-                      const dayApts = getAppointmentsForDay(day).filter(
-                        (a) => parseInt(a.startTime.split(':')[0]) === hour
-                      );
+                      const slotApts = getAppointmentsForDay(day).filter((a) => Number(a.startTime.split(':')[0]) === hour);
                       return (
                         <div
                           key={day.toISOString()}
+                          role="button"
+                          tabIndex={-1}
+                          onClick={() => {
+                            setSelectedDate(day);
+                            openNewAppointment(day);
+                            setFormData((p) => ({
+                              ...p,
+                              startTime: `${String(hour).padStart(2, '0')}:00`,
+                              endTime: `${String(hour).padStart(2, '0')}:30`,
+                            }));
+                          }}
                           className={cn(
-                            'relative min-h-[48px] border-l border-gray-100 px-0.5 py-0.5',
-                            isSameDay(day, selectedDate) && 'bg-primary-50/30'
+                            'min-h-[52px] cursor-pointer space-y-0.5 border-l border-[var(--border)] p-0.5 transition-colors hover:bg-[var(--surface-muted)]/60',
+                            isSameDay(day, selectedDate) && 'bg-[var(--primary-light)]/40'
                           )}
-                          onClick={() => { setSelectedDate(day); openNewAppointment(day); }}
                         >
-                          {dayApts.map((apt) => (
-                            <div
+                          {slotApts.map((apt) => (
+                            <button
                               key={apt.id}
-                              onClick={(e) => { e.stopPropagation(); openEditAppointment(apt); }}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedDate(day);
+                                openEditAppointment(apt);
+                              }}
                               className={cn(
-                                'cursor-pointer rounded-md border px-1.5 py-1 text-[10px] leading-tight transition-all hover:shadow-sm',
-                                typeConfig[apt.type].bg
+                                'block w-full truncate rounded-md border-l-[3px] px-1.5 py-1 text-left text-[10px] leading-tight hover:shadow-sm',
+                                typeConfig[apt.type].chip,
+                                typeConfig[apt.type].bar
                               )}
                             >
-                              <p className={cn('font-semibold truncate', typeConfig[apt.type].color)}>
-                                {apt.startTime}
-                              </p>
-                              <p className="truncate text-gray-600">{apt.patient}</p>
-                            </div>
+                              <span className="font-semibold">{apt.startTime}</span>{' '}
+                              {apt.type === 'availability' ? 'Créneau libre' : apt.patient}
+                            </button>
                           ))}
                         </div>
                       );
                     })}
-            </div>
-          ))}
+                  </div>
+                ))}
               </div>
             </div>
           )}
-        </div>
+        </section>
 
-        {/* ── Right sidebar: Selected day detail ── */}
-        <div className="space-y-4">
-          {/* Selected date card */}
-          <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
-                  {format(selectedDate, 'EEEE', { locale: fr })}
-                </p>
-                <p className="mt-0.5 text-lg font-bold text-gray-900">
-                  {format(selectedDate, 'd MMMM yyyy', { locale: fr })}
-                </p>
-              </div>
-              <button
-                onClick={() => openNewAppointment(selectedDate)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-50 text-primary-600 transition-colors hover:bg-primary-100"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
+        {/* ── Agenda du jour ── */}
+        <aside className="preclinic-card flex min-w-0 flex-col self-start overflow-hidden xl:sticky xl:top-4">
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold capitalize text-[var(--text-primary)]">{dayTitle}</p>
+              <p className="text-xs text-[var(--text-secondary)]">
+                {selectedDayAppointments.length
+                  ? `${selectedDayAppointments.length} élément(s) au planning`
+                  : 'Journée libre'}
+              </p>
             </div>
-
-            <p className="mt-3 text-xs text-gray-500">
-              {selectedDayAppointments.length === 0
-                ? 'Aucun rendez-vous ce jour'
-                : `${selectedDayAppointments.length} rendez-vous`
-              }
-            </p>
+            <Button size="sm" variant="outline" className="shrink-0 gap-1" onClick={() => openNewAppointment(selectedDate)}>
+              <Plus className="h-3.5 w-3.5" />
+              Ajouter
+            </Button>
           </div>
 
-          <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-amber-700">Demandes téléconsultation</p>
-                <div className="mt-1 flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                    <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-                    LIVE
-                  </span>
-                  <span className="text-[10px] text-amber-700">{syncLabel}</span>
-                </div>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
-                  {pendingTeleconsultationRequests.length}
+          <div className="max-h-[calc(100vh-220px)] space-y-2 overflow-y-auto p-3">
+            {selectedDayAppointments.length === 0 && (
+              <div className="flex flex-col items-center px-4 py-10 text-center">
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--primary-light)] text-[var(--primary)]">
+                  <CalendarDays className="h-5 w-5" />
                 </span>
-                {urgentPendingCount > 0 && (
-                  <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700">
-                    {urgentPendingCount} urgent{urgentPendingCount > 1 ? 'es' : 'e'}
-                  </span>
-                )}
+                <p className="mt-3 text-sm font-medium text-[var(--text-primary)]">Aucun rendez-vous ce jour</p>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  Ouvrez un créneau pour permettre aux établissements de vous réserver.
+                </p>
+                <Button size="sm" className="mt-4 gap-1 bg-[var(--primary)] hover:bg-[var(--primary-dark)]" onClick={addAvailabilitySlot}>
+                  <CalendarPlus className="h-3.5 w-3.5" />
+                  Ouvrir un créneau
+                </Button>
               </div>
-            </div>
-            <div className="space-y-2">
-              {pendingTeleconsultationRequests.slice(0, 5).map((apt) => (
-                <div key={apt.id} className="rounded-lg border border-amber-200 bg-white p-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs font-semibold text-gray-900">{apt.patient}</p>
-                    {computeUrgencyScore(apt) >= 80 ? (
-                      <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700">
-                        Urgent
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                        Standard
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-[11px] text-gray-600">
-                    {format(parseISO(apt.date), 'dd MMM yyyy', { locale: fr })} - {apt.startTime}
-                  </p>
-                  <div className="mt-2 flex gap-2">
-                    <Button
-                      size="sm"
-                      className="h-7 gap-1 rounded-md bg-emerald-600 px-2 text-[11px] hover:bg-emerald-700"
-                      disabled={processingRequestId === apt.id}
-                      onClick={() => acceptTeleconsultationRequest(apt)}
-                    >
-                      <Check className="h-3 w-3" />
-                      Accepter
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 rounded-md border-red-200 px-2 text-[11px] text-red-600 hover:bg-red-50"
-                      disabled={processingRequestId === apt.id}
-                      onClick={() => rejectTeleconsultationRequest(apt)}
-                    >
-                      Refuser
-                    </Button>
-                  </div>
-                </div>
-              ))}
-              {pendingTeleconsultationRequests.length === 0 && (
-                <p className="text-xs text-gray-600">Aucune demande en attente.</p>
-              )}
-            </div>
-          </div>
+            )}
 
-          {/* Appointments list */}
-          <div className="space-y-2">
-            <AnimatePresence mode="popLayout">
-              {selectedDayAppointments.map((apt) => (
-                <motion.div
+            {selectedDayAppointments.map((apt) => {
+              const cfg = typeConfig[apt.type];
+              const payment = paymentsByAppointment[apt.id];
+              const pending = apt.status !== 'confirmed' && apt.status !== 'cancelled';
+              return (
+                <article
                   key={apt.id}
-                  layout
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
                   className={cn(
-                    'group rounded-xl border bg-white p-4 shadow-sm transition-all hover:shadow-md',
-                    'border-gray-200'
+                    'rounded-xl border border-[var(--border)] border-l-[3px] bg-[var(--bg-card)] p-3 transition-shadow hover:shadow-sm',
+                    cfg.bar,
+                    apt.status === 'cancelled' && 'opacity-60'
                   )}
                 >
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-start gap-3">
-                      <div className={cn('mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full', typeConfig[apt.type].dot)} />
-                      <div>
-                        <p className="text-sm font-semibold text-gray-900">{apt.title}</p>
-                        <div className="mt-1.5 space-y-1">
-                          <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                            <User className="h-3 w-3" />
-                            {apt.patient}
-                          </div>
-                          <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                            <Clock className="h-3 w-3" />
-                            {apt.startTime} — {apt.endTime}
-                          </div>
-                          <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                            {apt.type === 'teleconsultation' ? <Video className="h-3 w-3" /> : <MapPin className="h-3 w-3" />}
-                            {apt.location}
-                          </div>
-                        </div>
-                        <span className={cn(
-                          'mt-2 inline-block rounded-md px-2 py-0.5 text-[10px] font-semibold',
-                          typeConfig[apt.type].bg, typeConfig[apt.type].color
-                        )}>
-                          {typeConfig[apt.type].label}
+                  <div className="flex items-start gap-3">
+                    <div className="w-12 shrink-0 text-center">
+                      <p className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">{apt.startTime}</p>
+                      <p className="text-[11px] tabular-nums text-[var(--text-muted)]">{apt.endTime}</p>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{apt.title}</p>
+                      <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-[var(--text-secondary)]">
+                        <User className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{apt.patient}</span>
+                      </p>
+                      <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-[var(--text-secondary)]">
+                        {apt.type === 'teleconsultation' ? <Video className="h-3 w-3 shrink-0" /> : <MapPin className="h-3 w-3 shrink-0" />}
+                        <span className="truncate">{apt.roomId ? 'Salle de visio prête' : apt.location}</span>
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        <span className={cn(BADGE, cfg.chip)}>{cfg.label}</span>
+                        <span
+                          className={cn(
+                            BADGE,
+                            apt.status === 'confirmed'
+                              ? 'bg-[var(--tone-green-bg)] text-[var(--tone-green-fg)]'
+                              : apt.status === 'cancelled'
+                                ? 'bg-[#FDECEC] text-[#C0392B] dark:bg-[#3a2020] dark:text-[#F19A9A]'
+                                : 'bg-[#FFF6DC] text-[#B45309] dark:bg-[#3a3420] dark:text-[#F9C846]'
+                          )}
+                        >
+                          {apt.status === 'confirmed' ? 'Confirmé' : apt.status === 'cancelled' ? 'Annulé' : 'En attente'}
                         </span>
-                        <span className={cn(
-                          'ml-2 mt-2 inline-block rounded-md px-2 py-0.5 text-[10px] font-semibold',
-                          apt.status === 'confirmed'
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : apt.status === 'cancelled'
-                              ? 'bg-red-100 text-red-700'
-                              : 'bg-amber-100 text-amber-700'
-                        )}>
-                          {apt.status === 'confirmed' ? 'Accepté' : apt.status === 'cancelled' ? 'Refusé' : 'En attente'}
-                        </span>
-                        {apt.type === 'teleconsultation' && apt.status === 'confirmed' && apt.roomId && (
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            <Button
-                              size="sm"
-                              className="h-7 gap-1 rounded-md bg-violet-600 px-2 text-[11px] hover:bg-violet-700"
-                              onClick={() => setActiveRoom({ roomId: apt.roomId!, patientName: apt.patient })}
-                            >
-                              <Phone className="h-3 w-3" />
-                              Démarrer visio
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7 gap-1 rounded-md px-2 text-[11px]"
-                              onClick={() => void copyRoomCode(apt.roomId!)}
-                            >
-                              <Copy className="h-3 w-3" />
-                              Copier code
-                            </Button>
-                          </div>
+                        {payment && (
+                          <span className={cn(BADGE, 'bg-[var(--surface-muted)] text-[var(--text-secondary)]')}>
+                            {PAYMENT_STATUS_LABEL[payment.status]} · {new Intl.NumberFormat('fr-FR').format(payment.amount)} FCFA
+                          </span>
                         )}
                       </div>
                     </div>
-                    <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                      <button
-                        onClick={() => openEditAppointment(apt)}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-                      >
+                    <div className="flex shrink-0 flex-col gap-1">
+                      <button type="button" aria-label="Modifier" title="Modifier" onClick={() => openEditAppointment(apt)} className={ICON_BTN}>
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
                       <button
-                        onClick={() => deleteAppointment(apt.id)}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500"
+                        type="button"
+                        aria-label="Supprimer"
+                        title="Supprimer"
+                        onClick={() => confirmDelete(apt)}
+                        className={cn(ICON_BTN, 'hover:bg-[#FDECEC] hover:text-[#C0392B] dark:hover:bg-[#3a2020]')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </div>
-                </motion.div>
-              ))}
-            </AnimatePresence>
 
-            {selectedDayAppointments.length === 0 && (
-              <div className="flex flex-col items-center rounded-xl border border-dashed border-gray-200 bg-gray-50/50 py-10 text-center">
-                <CalendarIcon className="h-8 w-8 text-gray-300" />
-                <p className="mt-3 text-sm font-medium text-gray-500">Journée libre</p>
-                <p className="mt-1 text-xs text-gray-400">Cliquez sur + pour ajouter un rendez-vous</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-4 gap-1.5 rounded-lg text-xs"
-                  onClick={() => openNewAppointment(selectedDate)}
-                >
-                  <Plus className="h-3 w-3" />
-                  Ajouter
-                </Button>
-              </div>
-            )}
+                  {(pending || (apt.type === 'teleconsultation' && apt.status === 'confirmed')) && (
+                    <div className="mt-3 flex flex-wrap gap-2 border-t border-[var(--border)] pt-3">
+                      {pending && (
+                        <>
+                          <Button size="sm" className="h-8 flex-1 gap-1 bg-[var(--primary)] hover:bg-[var(--primary-dark)]" onClick={() => void acceptAppointment(apt)}>
+                            <Check className="h-3.5 w-3.5" />
+                            Accepter
+                          </Button>
+                          <Button size="sm" variant="outline" className="h-8 flex-1 gap-1" onClick={() => void refuseAppointment(apt)}>
+                            <X className="h-3.5 w-3.5" />
+                            Refuser
+                          </Button>
+                        </>
+                      )}
+                      {apt.type === 'teleconsultation' && apt.status === 'confirmed' && (
+                        <>
+                          <Button size="sm" className="h-8 flex-1 gap-1 bg-[var(--primary)] hover:bg-[var(--primary-dark)]" onClick={() => void startVideoForAppointment(apt)}>
+                            <Phone className="h-3.5 w-3.5" />
+                            Démarrer la visio
+                          </Button>
+                          {apt.roomId && (
+                            <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => void copyRoomCode(apt.roomId!)}>
+                              <Copy className="h-3.5 w-3.5" />
+                              Lien
+                            </Button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
           </div>
-
-          {/* Legend */}
-          <div className="rounded-xl border border-gray-100 bg-gray-50/50 p-4">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-gray-400">Légende</p>
-            <div className="grid grid-cols-2 gap-2">
-              {Object.entries(typeConfig).map(([key, { label, dot }]) => (
-                <div key={key} className="flex items-center gap-2">
-                  <div className={cn('h-2.5 w-2.5 rounded-full', dot)} />
-                  <span className="text-[11px] text-gray-600">{label}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        </aside>
       </div>
 
       {activeRoom && doctorUser && (
-        <div className="fixed inset-0 z-[70] bg-black p-3">
-          <div className="mb-3 flex items-center justify-between rounded-xl bg-gray-900 px-4 py-2 text-white">
-            <div>
-              <p className="text-sm font-semibold">Téléconsultation en direct</p>
-              <p className="text-xs text-gray-300">
-                Patient: {activeRoom.patientName} - Salle: {activeRoom.roomId}
-              </p>
-            </div>
-            <Button
-              variant="outline"
-              className="border-gray-600 bg-transparent text-white hover:bg-gray-800"
-              onClick={() => setActiveRoom(null)}
-            >
-              Fermer
-            </Button>
-          </div>
+        <div className="fixed inset-0 z-[70]">
           <VideoInterface
             roomId={activeRoom.roomId}
+            appointmentId={activeRoom.appointmentId}
             participantId={doctorUser.id}
             participantName={`${doctorUser.firstName} ${doctorUser.lastName}`.trim() || 'Médecin'}
             participantRole="doctor"
+            meetingTitle={activeRoom.patientName}
             onLeave={() => setActiveRoom(null)}
           />
         </div>
       )}
 
-      {/* ════════════ Modal: Create / Edit appointment ════════════ */}
+      {/* ── Fenêtre : créer / modifier ── */}
       <AnimatePresence>
         {showModal && (
-          <>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+            onClick={() => setShowModal(false)}
+          >
             <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm"
-              onClick={() => setShowModal(false)}
-            />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="schedule-modal-title"
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 24 }}
               transition={{ duration: 0.2 }}
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border border-[var(--border)] bg-[var(--bg-card)] shadow-2xl sm:rounded-2xl"
             >
-              <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
-                <div className="mb-6 flex items-center justify-between">
-                  <h3 className="text-lg font-bold text-gray-900">
-                    {editingApt ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous'}
-                  </h3>
-                  <button
-                    onClick={() => setShowModal(false)}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
+              <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
+                <div className="flex items-center gap-3">
+                  <span className={cn('inline-flex h-9 w-9 items-center justify-center rounded-xl', typeConfig[formData.type].chip)}>
+                    {formData.type === 'availability' ? <CalendarPlus className="h-4 w-4" /> : <CalendarDays className="h-4 w-4" />}
+                  </span>
+                  <div>
+                    <h3 id="schedule-modal-title" className="text-base font-semibold text-[var(--text-primary)]">
+                      {editingApt
+                        ? 'Modifier'
+                        : formData.type === 'availability'
+                          ? 'Ouvrir un créneau'
+                          : 'Nouveau rendez-vous'}
+                    </h3>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      {formData.date ? format(parseISO(formData.date), 'EEEE d MMMM yyyy', { locale: fr }) : ''}
+                    </p>
+                  </div>
+                </div>
+                <button type="button" aria-label="Fermer" onClick={() => setShowModal(false)} className={ICON_BTN}>
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="space-y-4 overflow-y-auto px-5 py-4">
+                <div>
+                  <span className={LABEL}>Type</span>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {Object.entries(typeConfig).map(([key, cfg]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={formData.type === key}
+                        onClick={() => setFormData((p) => ({ ...p, type: key as AppointmentType }))}
+                        className={cn(
+                          'inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors',
+                          formData.type === key
+                            ? 'border-[var(--primary)] bg-[var(--primary-light)] text-[var(--text-primary)]'
+                            : 'border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        )}
+                      >
+                        <span className={cn('h-2 w-2 rounded-full', cfg.dot)} />
+                        {cfg.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="space-y-4">
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-gray-700">Titre du rendez-vous *</label>
-                    <input
-                      type="text"
-                      value={formData.title}
-                      onChange={(e) => setFormData((p) => ({ ...p, title: e.target.value }))}
-                      placeholder="Consultation générale"
-                      className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm focus:border-primary-300 focus:outline-none focus:ring-1 focus:ring-primary-200"
-                    />
-                  </div>
+                <label className={LABEL}>
+                  Titre *
+                  <input
+                    type="text"
+                    value={formData.title}
+                    onChange={(e) => setFormData((p) => ({ ...p, title: e.target.value }))}
+                    placeholder="Consultation de suivi"
+                    className={cn(FIELD, 'mt-1')}
+                  />
+                </label>
 
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-gray-700">Nom du patient *</label>
+                {formData.type !== 'availability' && (
+                  <label className={LABEL}>
+                    Patient *
                     <input
                       type="text"
                       value={formData.patient}
                       onChange={(e) => setFormData((p) => ({ ...p, patient: e.target.value }))}
-                      placeholder="Serge Malonga"
-                      className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm focus:border-primary-300 focus:outline-none focus:ring-1 focus:ring-primary-200"
+                      placeholder="Nom et prénom"
+                      className={cn(FIELD, 'mt-1')}
                     />
-                  </div>
+                  </label>
+                )}
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-gray-700">Date *</label>
-                      <input
-                        type="date"
-                        value={formData.date}
-                        onChange={(e) => setFormData((p) => ({ ...p, date: e.target.value }))}
-                        className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm focus:border-primary-300 focus:outline-none focus:ring-1 focus:ring-primary-200"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-gray-700">Début</label>
-                      <input
-                        type="time"
-                        value={formData.startTime}
-                        onChange={(e) => setFormData((p) => ({ ...p, startTime: e.target.value }))}
-                        className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm focus:border-primary-300 focus:outline-none focus:ring-1 focus:ring-primary-200"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-gray-700">Fin</label>
-                      <input
-                        type="time"
-                        value={formData.endTime}
-                        onChange={(e) => setFormData((p) => ({ ...p, endTime: e.target.value }))}
-                        className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm focus:border-primary-300 focus:outline-none focus:ring-1 focus:ring-primary-200"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-gray-700">Type</label>
-                      <select
-                        value={formData.type}
-                        onChange={(e) => setFormData((p) => ({ ...p, type: e.target.value as AppointmentType }))}
-                        className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm focus:border-primary-300 focus:outline-none"
-                      >
-                        {Object.entries(typeConfig).map(([key, { label }]) => (
-                          <option key={key} value={key}>{label}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-gray-700">Lieu</label>
-                      <input
-                        type="text"
-                        value={formData.location}
-                        onChange={(e) => setFormData((p) => ({ ...p, location: e.target.value }))}
-                        placeholder="Cabinet A"
-                        className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm focus:border-primary-300 focus:outline-none focus:ring-1 focus:ring-primary-200"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-gray-700">Notes</label>
-                    <textarea
-                      value={formData.notes}
-                      onChange={(e) => setFormData((p) => ({ ...p, notes: e.target.value }))}
-                      rows={3}
-                      placeholder="Notes supplémentaires..."
-                      className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-primary-300 focus:outline-none focus:ring-1 focus:ring-primary-200"
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.4fr_1fr_1fr]">
+                  <label className={cn(LABEL, 'col-span-2 sm:col-span-1')}>
+                    Date *
+                    <input
+                      type="date"
+                      value={formData.date}
+                      onChange={(e) => setFormData((p) => ({ ...p, date: e.target.value }))}
+                      className={cn(FIELD, 'mt-1')}
                     />
-                  </div>
+                  </label>
+                  <label className={LABEL}>
+                    Début
+                    <input
+                      type="time"
+                      value={formData.startTime}
+                      onChange={(e) => setFormData((p) => ({ ...p, startTime: e.target.value }))}
+                      className={cn(FIELD, 'mt-1')}
+                    />
+                  </label>
+                  <label className={LABEL}>
+                    Fin
+                    <input
+                      type="time"
+                      value={formData.endTime}
+                      onChange={(e) => setFormData((p) => ({ ...p, endTime: e.target.value }))}
+                      className={cn(FIELD, 'mt-1')}
+                    />
+                  </label>
                 </div>
 
-                <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+                <label className={LABEL}>
+                  Lieu
+                  <input
+                    type="text"
+                    value={formData.location}
+                    onChange={(e) => setFormData((p) => ({ ...p, location: e.target.value }))}
+                    placeholder={formData.type === 'teleconsultation' ? 'En ligne' : 'Cabinet, salle…'}
+                    className={cn(FIELD, 'mt-1')}
+                  />
+                </label>
+
+                <label className={LABEL}>
+                  Notes
+                  <textarea
+                    value={formData.notes}
+                    onChange={(e) => setFormData((p) => ({ ...p, notes: e.target.value }))}
+                    rows={3}
+                    placeholder="Informations utiles…"
+                    className={cn(FIELD, 'mt-1 h-auto py-2')}
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-5 py-3">
+                {editingApt ? (
                   <Button
                     variant="outline"
-                    onClick={() => setShowModal(false)}
-                    className="rounded-lg text-sm"
+                    className="gap-1 text-[#C0392B]"
+                    onClick={() => {
+                      setShowModal(false);
+                      confirmDelete(editingApt);
+                    }}
                   >
+                    <Trash2 className="h-4 w-4" />
+                    Supprimer
+                  </Button>
+                ) : (
+                  <span />
+                )}
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={() => setShowModal(false)}>
                     Annuler
                   </Button>
-                  <Button
-                    onClick={saveAppointment}
-                    disabled={saving}
-                    className="gap-1.5 rounded-lg bg-primary-600 text-sm font-medium shadow-sm hover:bg-primary-700"
-                  >
-                    {editingApt ? 'Enregistrer' : 'Créer le rendez-vous'}
+                  <Button onClick={saveAppointment} disabled={saving} className="bg-[var(--primary)] hover:bg-[var(--primary-dark)]">
+                    {saving ? 'Enregistrement…' : editingApt ? 'Enregistrer' : 'Créer'}
                   </Button>
                 </div>
               </div>
             </motion.div>
-          </>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>
@@ -998,16 +1248,17 @@ export function SchedulePage() {
 
 function mapApiAppointment(api: ApiAppointment): Appointment {
   const roomId = extractRoomId(api.location);
+  const type = normalizeAppointmentType(api.type);
   return {
     id: api.id,
     title: api.title,
-    patient: api.patient_name || 'Patient',
+    patient: api.patient_name || (type === 'availability' ? 'Disponible' : 'Patient'),
     patientId: api.patient_id,
     date: api.date,
     startTime: api.start_time,
     endTime: api.end_time,
-    type: api.type,
-    location: api.location || (api.type === 'teleconsultation' ? 'En ligne' : 'Cabinet'),
+    type,
+    location: api.location || (type === 'teleconsultation' ? 'En ligne' : type === 'availability' ? 'Ouvert' : 'Cabinet'),
     roomId,
     notes: api.notes,
     status: api.status,
@@ -1021,49 +1272,4 @@ function extractRoomId(location?: string): string | undefined {
   if (trimmed.startsWith('room-')) return trimmed;
   const match = trimmed.match(/room-[a-zA-Z0-9-]+/);
   return match?.[0];
-}
-
-function computeUrgencyScore(appointment: Appointment): number {
-  const text = `${appointment.title} ${appointment.notes || ''}`.toLowerCase();
-  const urgentKeywords = ['urgence', 'urgent', 'douleur', 'critique', 'saignement', 'respir'];
-  const hasUrgentKeyword = urgentKeywords.some((keyword) => text.includes(keyword));
-  const appointmentDate = parseISO(appointment.date);
-  const now = Date.now();
-  const diffMs = appointmentDate.getTime() - now;
-  const minutesUntil = Math.floor(diffMs / (60 * 1000));
-  const isVerySoon = minutesUntil <= 60;
-  const isSoon = minutesUntil > 60 && minutesUntil <= 240;
-
-  let score = 0;
-  if (hasUrgentKeyword) score += 70;
-  if (isVerySoon) score += 30;
-  else if (isSoon) score += 15;
-  return score;
-}
-
-function playIncomingRequestSound() {
-  try {
-    const AudioCtx = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const beep = (startAt: number, frequency: number) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = frequency;
-      gain.gain.value = 0.0001;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      const now = ctx.currentTime + startAt;
-      gain.gain.exponentialRampToValueAtTime(0.08, now + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-      osc.start(now);
-      osc.stop(now + 0.23);
-    };
-    beep(0, 880);
-    beep(0.2, 988);
-    window.setTimeout(() => void ctx.close(), 1000);
-  } catch {
-    // Ignore sound failures (browser autoplay/security policies).
-  }
 }

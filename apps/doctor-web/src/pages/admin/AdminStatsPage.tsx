@@ -64,18 +64,16 @@ export function AdminStatsPage() {
         title="Statistiques plateforme"
         subtitle={`Vue consolidée des indicateurs - ${format(new Date(), "EEEE dd MMMM yyyy", { locale: fr })}`}
         actionLabel="Exporter le rapport"
-        imageSrc="/images/medecin12.png"
-        imageAlt="Illustration statistiques"
       />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="dashboard-kpi-grid">
         <KPICard title="Médecins total" value={stats.total_doctors} icon={Users} trendLabel="+8%" tone="teal" />
         <KPICard title="En attente" value={stats.pending_doctors} icon={Clock3} trendLabel="-4%" trendPositive={false} tone="yellow" />
         <KPICard title="Validés" value={stats.validated_doctors} icon={UserRoundCheck} trendLabel="+11%" tone="pink" />
         <KPICard title="Consultations" value={stats.total_consultations} icon={FileText} trendLabel="+15%" tone="violet" />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[58%_40%]">
+      <div className="dashboard-split-grid">
         <StatChart
           title="Performance globale"
           value={stats.total_patients}
@@ -86,7 +84,7 @@ export function AdminStatsPage() {
           <h3 className="text-[17px] font-semibold text-[var(--text-primary)]">Répartition rapide</h3>
           <div className="mt-5 space-y-4">
             <QuickStat label="Médecins rejetés" value={stats.rejected_doctors} icon={XCircle} color="text-[#ff6b8a]" />
-            <QuickStat label="Patients inscrits" value={stats.total_patients} icon={Users} color="text-[#2b8c7e]" />
+            <QuickStat label="Patients inscrits" value={stats.total_patients} icon={Users} color="text-[var(--primary)]" />
             <QuickStat label="Activité mensuelle" value={stats.new_doctors_this_month} icon={Activity} color="text-[#f9c846]" />
           </div>
         </section>
@@ -107,7 +105,7 @@ function QuickStat({
   color: string;
 }) {
   return (
-    <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[#fbfcfd] px-4 py-3">
+    <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3">
       <div>
         <p className="text-xs text-[var(--text-secondary)]">{label}</p>
         <p className="text-2xl font-bold text-[var(--text-primary)]">{value}</p>

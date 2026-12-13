@@ -48,7 +48,7 @@ export function Footer() {
   return (
     <footer className="bg-gray-950 text-white">
       {/* Main footer */}
-      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
+      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20 2xl:max-w-[92rem] min-[1920px]:max-w-[110rem]">
         <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-12 lg:gap-8">
           {/* Brand column */}
           <div className="lg:col-span-4">
@@ -157,7 +157,7 @@ export function Footer() {
 
       {/* Bottom bar */}
       <div className="border-t border-gray-800/80">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 sm:flex-row sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 sm:flex-row sm:px-6 lg:px-8 2xl:max-w-[92rem] min-[1920px]:max-w-[110rem]">
           <p className="flex items-center gap-1 text-sm text-gray-500">
             © {currentYear} MedIA Care. Fait avec{' '}
             <Heart className="h-3.5 w-3.5 fill-red-500 text-red-500" /> au

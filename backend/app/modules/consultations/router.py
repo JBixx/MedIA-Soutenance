@@ -32,7 +32,11 @@ from app.modules.consultations.service import (
     delete_appointment,
     start_consultation_session,
     complete_consultation_session,
+    conflict_message,
+    find_conflict,
 )
+from app.modules.billing.service import on_appointment_cancelled
+from app.modules.notifications.service import notify_request_status_change
 
 router = APIRouter(tags=["Consultations & Rendez-vous"])
 
@@ -147,7 +151,12 @@ def add_appointment(
     current_user: Doctor = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return create_appointment(db, current_user.id, data.model_dump())
+    if data.type != "availability":
+        conflict = find_conflict(db, current_user.id, data.date, data.start_time, data.end_time)
+        if conflict:
+            raise HTTPException(status_code=409, detail=conflict_message(conflict))
+    # doctor_id est imposé par le token : on ignore toute valeur envoyée par le client.
+    return create_appointment(db, current_user.id, data.model_dump(exclude={"doctor_id"}))
 
 
 @router.get("/appointments/{appointment_id}", response_model=AppointmentResponse)
@@ -172,7 +181,32 @@ def edit_appointment(
     a = get_appointment(db, appointment_id)
     if not a or a.doctor_id != current_user.id:
         raise HTTPException(status_code=404, detail="Rendez-vous introuvable")
-    return update_appointment(db, a, data.model_dump(exclude_unset=True))
+    previous_status = a.status
+    previous_slot = (a.date, a.start_time, a.end_time)
+    changes = data.model_dump(exclude_unset=True)
+
+    reschedule = any(key in changes for key in ("date", "start_time", "end_time"))
+    if reschedule and changes.get("status", a.status) != "cancelled" and (changes.get("type") or a.type) != "availability":
+        conflict = find_conflict(
+            db,
+            current_user.id,
+            changes.get("date") or a.date,
+            changes.get("start_time") or a.start_time,
+            changes.get("end_time") or a.end_time,
+            exclude_id=a.id,
+        )
+        if conflict:
+            raise HTTPException(status_code=409, detail=conflict_message(conflict))
+
+    updated = update_appointment(db, a, changes)
+    if updated.status == "cancelled" and previous_status != "cancelled":
+        on_appointment_cancelled(db, updated.id)
+    if updated.requesting_doctor_id:
+        specialist_name = f"Dr. {current_user.first_name} {current_user.last_name}".strip()
+        notify_request_status_change(db, updated, previous_status, previous_slot, specialist_name)
+    db.commit()
+    db.refresh(updated)
+    return updated
 
 
 @router.delete("/appointments/{appointment_id}", status_code=204)

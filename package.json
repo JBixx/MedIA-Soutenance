@@ -1,16 +1,22 @@
 {
   "name": "media-care",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "MedIA Care - Plateforme de téléconsultation médicale assistée par IA",
+  "description": "MedIA Care v2 — Télémédecine hospitalière B2B (hôpitaux → spécialistes)",
   "scripts": {
-    "install:all": "cd apps/doctor-web && npm install && cd ../emergency-web && npm install && cd ../patient-mobile && npm install",
+    "install:all": "cd apps/doctor-web && npm install",
+    "dev": "npm run dev:v2",
+    "dev:v2": "concurrently -n backend,doctor,hospital -c blue,green,cyan \"npm:dev:backend\" \"npm:dev:doctor\" \"npm:dev:hospital\"",
     "dev:doctor": "cd apps/doctor-web && npm run dev",
-    "dev:emergency": "cd apps/emergency-web && npm run dev",
-    "dev:patient": "cd apps/patient-mobile && npx expo start",
+    "dev:hospital": "cd apps/doctor-web && npm run dev:hospital",
+    "dev:backend": "cd backend && npm run dev",
     "build:doctor": "cd apps/doctor-web && npm run build",
-    "build:emergency": "cd apps/emergency-web && npm run build",
     "lint:doctor": "cd apps/doctor-web && npm run lint",
-    "lint:emergency": "cd apps/emergency-web && npm run lint"
+    "share": "node scripts/share.mjs",
+    "share:dev": "node scripts/share.mjs --dev",
+    "test:backend": "cd backend && python -m pytest -q"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
   }
 }

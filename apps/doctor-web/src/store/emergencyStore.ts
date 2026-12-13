@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import { Emergency } from '@/types';
-import { mockEmergencies } from '@/mocks/emergencies.mock';
 
 interface EmergencyState {
   emergencies: Emergency[];
@@ -11,9 +10,9 @@ interface EmergencyState {
 }
 
 export const useEmergencyStore = create<EmergencyState>((set) => ({
-  emergencies: mockEmergencies,
-  activeCount: mockEmergencies.filter((e) => e.status !== 'resolved').length,
-  criticalCount: mockEmergencies.filter((e) => e.severity === 'critical' && e.status !== 'resolved').length,
+  emergencies: [],
+  activeCount: 0,
+  criticalCount: 0,
 
   updateStatus: (id, status) => {
     set((state) => {
