@@ -65,10 +65,10 @@ jobs:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
       - name: Déploiement Vercel (production)
         run: |
           if [ -z "$VERCEL_TOKEN" ]; then echo "::warning::VERCEL_TOKEN absent : déploiement frontend ignoré"; exit 0; fi
@@ -83,7 +83,7 @@ jobs:
     if: vars.BACKEND_URL != '' && vars.FRONTEND_URL != ''
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Contrôles bout en bout
         env:
           SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}

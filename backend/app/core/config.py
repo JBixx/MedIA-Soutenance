@@ -100,9 +100,12 @@ class Settings(BaseSettings):
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def _normalise_db_url(cls, value):
-        # Certains hébergeurs fournissent « postgres:// », que SQLAlchemy 2 refuse.
-        if isinstance(value, str) and value.startswith("postgres://"):
-            return "postgresql://" + value[len("postgres://"):]
+        # Pilote explicite : « postgres:// » (Supabase, Render) est refusé par SQLAlchemy 2, et
+        # « postgresql:// » désigne psycopg 3 à partir de SQLAlchemy 2.1 ; l'API utilise psycopg2.
+        if isinstance(value, str):
+            for prefix in ("postgres://", "postgresql://"):
+                if value.startswith(prefix):
+                    return "postgresql+psycopg2://" + value[len(prefix):]
         return value
 
     class Config:
